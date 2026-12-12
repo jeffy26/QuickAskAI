@@ -1,0 +1,22 @@
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 0}, "data": {"messages": []}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 1}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”", "title": "构思回答", "status": "processing"}, "source_seq": "bar_thinking_1_1"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 2}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "processing"}, "source_seq": "bar_thinking_1_1"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 3}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "complete"}, "source_seq": "bar_thinking_1_1"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 4}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "complete"}, "source_seq": "bar_thinking_1_1"}, {"type": "bar_thinking", "content": {"body": "估算文案总字数：第一行“蓝桔42”占5个字符；第二点约43字；第三点约23字；第四点约19字。合计约", "title": "估算文本长度", "status": "processing"}, "source_seq": "bar_thinking_1_2"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 5}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "complete"}, "source_seq": "bar_thinking_1_1"}, {"type": "bar_thinking", "content": {"body": "估算文案总字数：第一行“蓝桔42”占5个字符；第二点约43字；第三点约23字；第四点约19字。合计约90字。", "title": "估算文本长度", "status": "processing"}, "source_seq": "bar_thinking_1_2"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 6}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "complete"}, "source_seq": "bar_thinking_1_1"}, {"type": "bar_thinking", "content": {"body": "估算文案总字数：第一行“蓝桔42”占5个字符；第二点约43字；第三点约23字；第四点约19字。合计约90字。", "title": "估算文本长度", "status": "complete"}, "source_seq": "bar_thinking_1_2"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 7}, "data": {"messages": [{"mime_type": "bar/workflow", "meta_data": {"multi_load": [{"type": "bar_thinking", "content": {"body": "测试词为“蓝桔42”。该词无通用语义，必须从历史对话中提取，以此验证上下文记忆。通过要求“原样写出”来检验记忆的精确性，防止同音或错别字，从而证明模型能完整保留并调用先前对话内容。", "title": "构思回答", "status": "complete"}, "source_seq": "bar_thinking_1_1"}, {"type": "bar_thinking", "content": {"body": "估算文案总字数：第一行“蓝桔42”占5个字符；第二点约43字；第三点约23字；第四点约19字。合计约90字。", "title": "估算文本长度", "status": "complete"}, "source_seq": "bar_thinking_1_2"}]}}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 8}, "data": {"messages": [{"mime_type": "multi_load/iframe", "action": "", "content": "蓝桔42。\n\n一、测试词无通用语义，无法靠常识推测，只能从历史对话中提取，答对即证明模型读取了上文。\n\n二、要求“原样写出”检验精确复现，错字或同音替换都会暴露记忆失真。\n\n三、附加解释任务可区分真实回忆与机械复读：能说明机制，说明上下文被完整保留并可被调用。", "status": "complete"}]}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 9}, "data": {"messages": []}}
+
+data:{"error_code": 0, "communication": {"sessionid": "fixture", "resid": 10}, "data": {"messages": []}}
+

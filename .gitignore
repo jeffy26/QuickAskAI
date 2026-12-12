@@ -1,0 +1,17 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/binaries/
+src-tauri/resources/
+src-tauri/gen/
+.artifacts/
+*.log
+.env
+.env.*
+!.env.example
+browser-profile*/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.tsbuildinfo

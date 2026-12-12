@@ -1,0 +1,9 @@
+# Local build network: checksum-verified crates through the rsproxy sparse mirror.
+# Remove these source sections to use crates.io directly on other networks.
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+[http]
+multiplexing = false
+timeout = 30

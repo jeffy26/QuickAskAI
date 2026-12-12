@@ -1,0 +1,231 @@
+import { memo, useState, useEffect, useLayoutEffect, useRef } from "react";
+import { Copy, Check } from "lucide-react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import { busy, providerNames, type Provider, type Message } from "./types";
+import { AttachmentImage } from "./AttachmentImage";
+import { ProviderLogo } from "./ProviderLogo";
+import { LoadingIndicator } from "./LoadingIndicator";
+import { copyLabel, copyMessage, messageTime } from "./messageClipboard";
+import { MarkdownLink } from "./MarkdownLink";
+import { deepSeekCitationBadges } from "./deepSeekCitationBadges";
+const markdownComponents = { a: MarkdownLink };
+const MessageCard = memo(function MessageCard({
+  message: m,
+  provider,
+  reasoningOpen,
+  onReasoningToggle,
+}: {
+  message: Message;
+  provider: Provider;
+  reasoningOpen: boolean;
+  onReasoningToggle: (id: string, open: boolean) => void;
+}) {
+  const [copyState, setCopyState] = useState<
+    "idle" | "copying" | "copied" | "error"
+  >("idle");
+  const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const card = useRef<HTMLElement>(null);
+  const keepThinkingHeight =
+    m.role === "assistant" &&
+    reasoningOpen &&
+    busy(m.status) &&
+    Boolean(m.reasoning || m.reasoningTitle);
+  useLayoutEffect(() => {
+    const element = card.current;
+    if (!element) return;
+    if (!keepThinkingHeight) {
+      const reserved = element.style.minHeight;
+      if (!reserved) return;
+      const animation =
+        reasoningOpen &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? element.animate([{ minHeight: reserved }, { minHeight: "0px" }], {
+              duration: 180,
+              easing: "ease-out",
+            })
+          : undefined;
+      element.style.removeProperty("min-height");
+      return () => animation?.cancel();
+    }
+    let width = element.offsetWidth;
+    let reservedHeight = 0;
+    const reserve = () => {
+      const currentWidth = element.offsetWidth;
+      if (currentWidth !== width) {
+        width = currentWidth;
+        reservedHeight = 0;
+        element.style.removeProperty("min-height");
+      }
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (height <= reservedHeight) return;
+      // A completed link or list marker can compact the live Markdown. Keep
+      // that space at the end of the card so scrolling doesn't clamp upward.
+      reservedHeight = height;
+      element.style.minHeight = `${height}px`;
+    };
+    reserve();
+    const observer = new ResizeObserver(reserve);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [keepThinkingHeight, m.id, reasoningOpen]);
+  const time = messageTime(m.createdAt);
+  const label = copyLabel(m);
+  async function copy() {
+    clearTimeout(copyTimer.current);
+    setCopyState("copying");
+    try {
+      await copyMessage(m);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+    copyTimer.current = setTimeout(() => setCopyState("idle"), 1800);
+  }
+  return (
+    <article
+      ref={card}
+      className={`message ${m.role}`}
+      data-message-id={m.id}
+      tabIndex={0}
+      aria-label={
+        m.role === "user" ? "你的消息" : `${providerNames[provider]}的回复`
+      }
+    >
+      {m.role === "assistant" && (
+        <div className="message-role">
+          <ProviderLogo provider={provider} size={18} />
+          {providerNames[provider]}
+          {busy(m.status) && (m.content || m.reasoning || m.reasoningTitle) && (
+            <LoadingIndicator size={12} label="正在生成" />
+          )}
+        </div>
+      )}
+      <div className={m.role === "user" ? "message-bubble" : undefined}>
+        {m.attachments?.map((a) => (
+          <AttachmentImage key={a.id} attachment={a} />
+        ))}
+        {(m.reasoning || m.reasoningTitle) && (
+          <details
+            className="reasoning"
+            open={reasoningOpen}
+            onToggle={(event) => {
+              if (event.currentTarget.open !== reasoningOpen)
+                onReasoningToggle(m.id, event.currentTarget.open);
+            }}
+          >
+            <summary>
+              {m.reasoningTitle ||
+                (busy(m.status) && !m.content ? "正在思考…" : "思考过程")}
+            </summary>
+            <Markdown
+              components={markdownComponents}
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={[rehypeKatex]}
+              skipHtml
+            >
+              {m.reasoning}
+            </Markdown>
+          </details>
+        )}
+        <div className="markdown">
+          <Markdown
+            components={markdownComponents}
+            remarkPlugins={[remarkGfm, remarkMath]}
+            rehypePlugins={
+              m.role === "assistant" && provider === "deepseek"
+                ? [rehypeKatex, deepSeekCitationBadges]
+                : [rehypeKatex]
+            }
+            skipHtml
+          >
+            {m.content}
+          </Markdown>
+          {!m.content &&
+            !m.reasoning &&
+            !m.reasoningTitle &&
+            busy(m.status) && (
+              <div className="response-loading">
+                <LoadingIndicator size={24} label="等待回复" />
+              </div>
+            )}
+        </div>
+        {m.detail && (
+          <p
+            className={`message-note ${m.status === "uncertain" ? "warning" : ""}`}
+          >
+            {/locator\.click: Timeout/.test(m.detail)
+              ? "官网发送入口未就绪，先前这次发送未能完成。"
+              : m.detail}
+          </p>
+        )}
+      </div>
+      <div className="message-footer">
+        {m.role === "user" && m.delivery && m.delivery !== "sent" && (
+          <small className={`delivery-status ${m.delivery}`}>
+            {m.delivery === "pending" ? (
+              <>
+                <LoadingIndicator size={12} />
+                发送中
+              </>
+            ) : m.delivery === "not_sent" ? (
+              "未发送"
+            ) : (
+              "待确认"
+            )}
+          </small>
+        )}
+        <div className="message-tools">
+          <time
+            dateTime={
+              time === "--:--"
+                ? undefined
+                : new Date(m.createdAt!).toISOString()
+            }
+            title={
+              time === "--:--" ? "该历史消息未记录时间" : `消息时间 ${time}`
+            }
+          >
+            {time}
+          </time>
+          <button
+            className={`message-copy ${copyState}`}
+            onClick={copy}
+            disabled={
+              copyState === "copying" ||
+              !(m.content || m.reasoning || m.attachments?.length)
+            }
+            aria-label={
+              copyState === "copied"
+                ? "已复制"
+                : copyState === "error"
+                  ? "复制失败，点击重试"
+                  : label
+            }
+            title={
+              copyState === "copied"
+                ? "已复制"
+                : copyState === "error"
+                  ? "复制失败，点击重试"
+                  : label
+            }
+          >
+            {copyState === "copied" ? <Check size={13} /> : <Copy size={13} />}
+          </button>
+          <span className="sr-only" aria-live="polite">
+            {copyState === "copied"
+              ? "已复制到剪贴板"
+              : copyState === "error"
+                ? "复制失败，请重试"
+                : ""}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+});
+
+export default MessageCard;

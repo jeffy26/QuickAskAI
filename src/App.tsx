@@ -1,0 +1,1277 @@
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import { flushSync } from "react-dom";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+
+import {
+  ArrowUp,
+  Plus,
+  Settings as SettingsIcon,
+  ChevronDown,
+  MessageSquare,
+  Clock3,
+  ImagePlus,
+  X,
+  Square,
+  Download,
+  Check,
+  Command,
+  Keyboard,
+  ArrowUpRight,
+  PanelTop,
+} from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { save } from "@tauri-apps/plugin-dialog";
+import { call, desktop } from "./bridge";
+import {
+  defaults,
+  providerNames,
+  providers,
+  type Provider,
+  busy,
+  type Attachment,
+  type Conversation,
+  type EngineEvent,
+  type Message,
+  type Settings,
+} from "./types";
+import { applyEvent, matchesShortcut } from "./state";
+import { cleanQianwenHistory } from "./qianwenContent";
+import { AttachmentImage } from "./AttachmentImage";
+import { ShortcutRecorder } from "./ShortcutRecorder";
+import { ConversationPane } from "./ConversationPane";
+import { AnimatedRegion } from "./AnimatedRegion";
+import { usePanelWindow } from "./usePanelWindow";
+import { ProviderLogo } from "./ProviderLogo";
+import { LoadingIndicator } from "./LoadingIndicator";
+const id = () => crypto.randomUUID();
+const labels: Record<string, string> = {
+  draft: "草稿",
+  queued: "排队中",
+  uploading: "上传中",
+  generating: "正在回答",
+  complete: "",
+  interrupted: "已中断",
+  uncertain: "待确认",
+  not_sent: "未发送",
+  error: "发生错误",
+};
+const loginLabels: Record<string, string> = {
+  ready: "已登录",
+  needs_login: "未登录",
+  login: "请在浏览器完成登录",
+  connecting: "正在检查登录状态",
+  checking: "正在检查登录状态",
+  restricted: "已暂停",
+  unchecked: "登录状态待确认",
+  offline: "未连接",
+};
+function Brand() {
+  return (
+    <span className="brand-mark">
+      <span />
+    </span>
+  );
+}
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(defaults);
+  const [history, setHistory] = useState<Conversation[]>([]);
+  const [cache, setCache] = useState<Record<string, Conversation>>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(true);
+  const historyManuallyOpened = useRef(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [includeReasoning, setIncludeReasoning] = useState(false);
+  const [provider, setProvider] = useState<Provider>(() => {
+    const saved = localStorage.getItem("quickask-provider");
+    return providers.includes(saved as Provider)
+      ? (saved as Provider)
+      : "qianwen";
+  });
+  const [connections, setConnections] = useState<Record<Provider, string>>({
+    deepseek: "unchecked",
+    qianwen: "unchecked",
+    doubao: "unchecked",
+  });
+  const connection = connections[provider];
+  const loginRequired = connection === "needs_login";
+  const setConnection = (status: string, target: Provider = provider) =>
+    setConnections((s) => ({ ...s, [target]: status }));
+  const sending = useRef(false);
+  const [notice, setNotice] = useState("");
+  const [noticeKind, setNoticeKind] = useState<"info" | "success" | "error">(
+    "info",
+  );
+  const showNotice = useCallback(
+    (message: string, kind: "info" | "success" | "error" = "error") => {
+      setNotice(message);
+      setNoticeKind(kind);
+    },
+    [],
+  );
+  const [working, setWorking] = useState(false);
+  const [thinking, setThinking] = useState(true);
+  const [hasMore, setHasMore] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  usePanelWindow(shell);
+  const selectionRequest = useRef(0);
+  const [collapseThroughMessageId, setCollapseThroughMessageId] =
+    useState<string>();
+  const state = useRef({
+    selected,
+    text,
+    attachments,
+    settings,
+    cache,
+    history,
+    historyOpen,
+    provider,
+  });
+  state.current = {
+    selected,
+    text,
+    attachments,
+    settings,
+    cache,
+    history,
+    historyOpen,
+    provider,
+  };
+  const scrolls = useRef<Record<string, number>>({});
+  const scrollIndex = useRef(0);
+  const [wakeCount, setWakeCount] = useState(0);
+  const current = selected ? cache[selected] : undefined;
+  const expanded = !!current && current.messages.length > 0;
+  useEffect(() => {
+    if (!desktop || provider === "deepseek" || working || busy(current?.status))
+      return;
+    const timer = setTimeout(() => {
+      call<{ warmed?: boolean }>("engine_call", {
+        method: "warm",
+        params: {
+          provider,
+          thinking,
+          ...(current
+            ? {
+                conversationId: current.id,
+                remoteConversationId: current.remoteConversationId,
+              }
+            : {}),
+        },
+      })
+        .then((result) => {
+          if (result?.warmed === false)
+            setConnections((previous) =>
+              previous[provider] === "connecting"
+                ? { ...previous, [provider]: "offline" }
+                : previous,
+            );
+        })
+        .catch(() => {});
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [provider, selected, wakeCount, working, thinking]);
+  useEffect(() => {
+    if (!notice || noticeKind === "error") return;
+    const timer = setTimeout(
+      () => setNotice(""),
+      noticeKind === "success" ? 2500 : 4000,
+    );
+    return () => clearTimeout(timer);
+  }, [notice, noticeKind]);
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(96, Math.max(30, element.scrollHeight))}px`;
+  }, [text]);
+  useEffect(() => {
+    const element = shell.current?.querySelector<HTMLElement>(".composer");
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      shell.current?.style.setProperty(
+        "--composer-height",
+        `${element.getBoundingClientRect().height}px`,
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      import("./MessageCard");
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
+  const refresh = useCallback(async () => {
+    setHistory(await call<Conversation[]>("list_conversations", { offset: 0 }));
+  }, []);
+  useEffect(() => {
+    call<Settings>("load_settings")
+      .then(setSettings)
+      .catch((e) => showNotice(String(e)));
+    refresh().catch((e) => showNotice(String(e)));
+    if (desktop)
+      call<string | null>("storage_notice")
+        .then((message) => {
+          if (message) showNotice(message, "error");
+        })
+        .catch((e) => showNotice(String(e)));
+  }, [refresh, showNotice]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
+  const persistDraft = useCallback(async () => {
+    const s = state.current;
+    if (s.selected) {
+      await call("save_draft", {
+        id: s.selected,
+        draft: s.text,
+        attachments: s.attachments.map(({ preview, ...a }) => a),
+      });
+      setCache((c) =>
+        c[s.selected!]
+          ? {
+              ...c,
+              [s.selected!]: {
+                ...c[s.selected!],
+                draft: s.text,
+                draftAttachments: s.attachments,
+              },
+            }
+          : c,
+      );
+    } else if (s.text.trim() || s.attachments.length) {
+      const c: Conversation = {
+        id: id(),
+        title: s.text.trim().slice(0, 36) || "图片草稿",
+        provider: s.provider,
+        updatedAt: Date.now(),
+        messages: [],
+        draft: s.text,
+        draftAttachments: s.attachments,
+        status: "draft",
+      };
+      await call("save_conversation", { conversation: c });
+      setCache((cs) => ({ ...cs, [c.id]: c }));
+      await refresh();
+      setSelected(c.id);
+      return c.id;
+    }
+    return s.selected;
+  }, [refresh]);
+  const hidePanel = useCallback(async () => {
+    try {
+      await persistDraft();
+      await call("hide_window");
+    } catch (e) {
+      showNotice(String(e));
+    }
+  }, [persistDraft, showNotice]);
+  const dragPanel = (e: ReactMouseEvent<HTMLElement>) => {
+    if (
+      !desktop ||
+      e.button !== 0 ||
+      (e.target instanceof Element &&
+        e.target.closest(
+          'button,input,textarea,select,a,[role="button"],[contenteditable="true"]',
+        ))
+    )
+      return;
+    e.preventDefault();
+    getCurrentWindow()
+      .startDragging()
+      .catch((e) => showNotice(String(e)));
+  };
+  const newChat = useCallback(async () => {
+    ++selectionRequest.current;
+    await persistDraft();
+    setSelected(null);
+    historyManuallyOpened.current = false;
+    setHistoryOpen(true);
+    setText("");
+    setAttachments([]);
+    setNotice("");
+    input.current?.focus({ preventScroll: true });
+  }, [persistDraft]);
+  const choose = useCallback(
+    async (target: string) => {
+      if (target === state.current.selected) {
+        if (!historyManuallyOpened.current) setHistoryOpen(false);
+        ++selectionRequest.current;
+        input.current?.focus({ preventScroll: true });
+        return;
+      }
+      const request = ++selectionRequest.current;
+      await persistDraft();
+      const c = cleanQianwenHistory(
+        await call<Conversation>("get_conversation", { id: target }),
+      );
+      if (request !== selectionRequest.current) return;
+      // Measure the new conversation before starting to collapse history.
+      flushSync(() => {
+        setCache((cs) => ({ ...cs, [target]: c }));
+        setSelected(target);
+        setProvider(c.provider);
+        setText(c.draft || "");
+        setAttachments(c.draftAttachments || []);
+      });
+      if (!historyManuallyOpened.current) setHistoryOpen(false);
+      setTimeout(() => {
+        const row = shell.current?.querySelector<HTMLElement>(
+          `[data-history-id="${target}"]`,
+        );
+        const list = row?.closest<HTMLElement>(".history-list");
+        if (state.current.historyOpen && row && list) {
+          const delta =
+            row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+          if (delta < 0) list.scrollTop += delta;
+          else if (delta + row.offsetHeight > list.clientHeight)
+            list.scrollTop += delta + row.offsetHeight - list.clientHeight;
+        }
+        input.current?.focus({ preventScroll: true });
+      }, 30);
+    },
+    [persistDraft],
+  );
+  useEffect(() => {
+    if (!desktop) return;
+    const pending = [
+      listen<EngineEvent>("engine-event", ({ payload: e }) => {
+        if (e.kind === "connection") {
+          if (!e.provider && e.status === "offline") {
+            setConnections({
+              deepseek: "offline",
+              qianwen: "offline",
+              doubao: "offline",
+            });
+            if (e.detail) showNotice(e.detail);
+            return;
+          }
+          const target = e.provider || "deepseek";
+          setConnections((s) => ({ ...s, [target]: e.status || "offline" }));
+          if (
+            e.detail &&
+            target === state.current.provider &&
+            (e.status === "offline" || e.status === "restricted")
+          )
+            showNotice(e.detail);
+          return;
+        }
+        if (e.kind === "fatal") {
+          setConnections({
+            deepseek: "offline",
+            qianwen: "offline",
+            doubao: "offline",
+          });
+          showNotice(e.detail || "后台退出");
+          return;
+        }
+        if (e.kind === "error" && e.provider) {
+          const target = e.provider;
+          setConnections((s) => ({
+            ...s,
+            [target]: s[target] === "connecting" ? "offline" : s[target],
+          }));
+        }
+        if (e.conversationId) {
+          if (
+            ((e.kind === "error" && e.status === "not_sent") ||
+              e.kind === "interrupted") &&
+            state.current.selected === e.conversationId
+          ) {
+            const question = state.current.cache[
+              e.conversationId
+            ]?.messages.find(
+              (m) =>
+                m.role === "user" &&
+                m.requestId === e.requestId &&
+                (e.kind !== "interrupted" || m.delivery === "pending"),
+            );
+            if (
+              question &&
+              !state.current.text &&
+              !state.current.attachments.length
+            ) {
+              setText((value) => (value.length ? value : question.content));
+              setAttachments((value) =>
+                value.length ? value : question.attachments || [],
+              );
+            }
+          }
+          setCache((cs) =>
+            cs[e.conversationId!]
+              ? {
+                  ...cs,
+                  [e.conversationId!]: applyEvent(cs[e.conversationId!], e),
+                }
+              : cs,
+          );
+          setHistory((h) =>
+            h.map((c) => (c.id === e.conversationId ? applyEvent(c, e) : c)),
+          );
+          if (["completed", "error", "interrupted"].includes(e.kind)) refresh();
+        }
+      }),
+      listen<{ reset: boolean }>("app-shown", async ({ payload }) => {
+        setWakeCount((value) => value + 1);
+        if (payload.reset) await newChat();
+        input.current?.focus({ preventScroll: true });
+      }),
+      listen("request-hide", () => hidePanel()),
+      listen("open-settings", () => setSettingsOpen(true)),
+      getCurrentWindow().onFocusChanged(async (e) => {
+        if (!e.payload) {
+          const cid = state.current.selected;
+          if (cid) scrolls.current[cid] = scrollIndex.current;
+          await persistDraft().catch((e) => showNotice(String(e)));
+        }
+      }),
+    ];
+    let disposed = false;
+    Promise.all(pending)
+      .then(async () => {
+        if (disposed) return;
+        await call("frontend_ready");
+      })
+      .catch((e) => showNotice(String(e)));
+    return () => {
+      disposed = true;
+      pending.forEach((p) => p.then((fn) => fn()));
+    };
+  }, [persistDraft, newChat, refresh, hidePanel]);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.isComposing || settingsOpen || exportOpen || menuOpen) return;
+      if (matchesShortcut(e, state.current.settings.newHotkey)) {
+        e.preventDefault();
+        newChat();
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        hidePanel();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [newChat, hidePanel, settingsOpen, exportOpen, menuOpen]);
+  useEffect(() => {
+    if (!selected) return;
+    const timer = setTimeout(() => {
+      call("save_draft", {
+        id: selected,
+        draft: text,
+        attachments: attachments.map(({ preview, ...a }) => a),
+      }).catch((e) => showNotice(String(e)));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [text, attachments, selected]);
+  async function connect(check = false) {
+    setWorking(true);
+    setConnection(check ? "checking" : "login");
+    setNotice("");
+    try {
+      const result = await call<{ warning?: string }>("engine_call", {
+        method: check ? "check" : "login",
+        params: { provider },
+      });
+      setConnection("ready");
+      if (result?.warning) showNotice(result.warning, "info");
+    } catch (e) {
+      setConnections((s) => ({
+        ...s,
+        [provider]:
+          s[provider] === "needs_login"
+            ? "needs_login"
+            : check || s[provider] === "restricted"
+              ? "restricted"
+              : "offline",
+      }));
+      showNotice(String(e));
+    } finally {
+      setWorking(false);
+      input.current?.focus({ preventScroll: true });
+    }
+  }
+  async function addFiles(files: File[]) {
+    try {
+      if (attachments.length + files.length > 4)
+        throw new Error("最多添加 4 张图片");
+      const added: Attachment[] = [];
+      for (const f of files) {
+        if (!["image/png", "image/jpeg", "image/webp"].includes(f.type))
+          throw new Error("支持 PNG/JPEG/WebP 图片");
+        if (f.size > 10 * 1024 * 1024)
+          throw new Error("单张图片不能超过 10 MiB");
+        const data = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result));
+          r.onerror = reject;
+          r.readAsDataURL(f);
+        });
+        const a = await call<Attachment>("save_attachment", {
+          name: f.name,
+          mime: f.type,
+          data: data.split(",")[1],
+        });
+        added.push({ ...a, preview: data });
+      }
+      setAttachments((a) => [...a, ...added]);
+    } catch (e) {
+      showNotice(String(e));
+    }
+  }
+  async function send() {
+    if (
+      (!text.trim() && !attachments.length) ||
+      loginRequired ||
+      busy(current?.status) ||
+      working ||
+      sending.current
+    )
+      return;
+    if (!desktop) {
+      setNotice("这是离线界面预览，请运行桌面版连接供应商。");
+      return;
+    }
+    setNotice("");
+    flushSync(() => setCollapseThroughMessageId(current?.messages.at(-1)?.id));
+    sending.current = true;
+    setWorking(true);
+    try {
+      const requestId = id();
+      const createdAt = Date.now();
+      const c: Conversation = current
+        ? structuredClone(current)
+        : {
+            id: id(),
+            title: text.trim().slice(0, 36) || "图片对话",
+            provider,
+            updatedAt: Date.now(),
+            messages: [],
+            draft: "",
+            draftAttachments: [],
+            status: "draft",
+          };
+      const previous = c.messages.at(-2),
+        failed = c.messages.at(-1);
+      if (
+        (failed?.status === "not_sent" ||
+          (failed?.status === "interrupted" &&
+            previous?.delivery === "not_sent")) &&
+        previous?.role === "user" &&
+        previous.requestId === failed.requestId &&
+        previous.content === text.trim() &&
+        JSON.stringify((previous.attachments || []).map((a) => a.id)) ===
+          JSON.stringify(attachments.map((a) => a.id))
+      )
+        c.messages.splice(-2);
+      c.messages.push(
+        {
+          id: id(),
+          role: "user",
+          createdAt,
+          ...(provider !== "deepseek" ? { delivery: "pending" as const } : {}),
+          requestId,
+          content: text.trim(),
+          attachments: attachments.map(({ preview, ...a }) => a),
+        },
+        {
+          id: id(),
+          role: "assistant",
+          createdAt,
+          content: "",
+          reasoning: "",
+          requestId,
+          status: "queued",
+          seq: 0,
+        },
+      );
+      c.updatedAt = Date.now();
+      c.draft = "";
+      c.draftAttachments = [];
+      c.status = "queued";
+      const question = text;
+      const images = attachments;
+      await call("save_conversation", { conversation: c });
+      flushSync(() => {
+        setCache((cs) => ({ ...cs, [c.id]: c }));
+        setSelected(c.id);
+      });
+      historyManuallyOpened.current = false;
+      setHistoryOpen(false);
+      setText("");
+      setAttachments([]);
+      refresh().catch((e) => showNotice(String(e)));
+      try {
+        await call("engine_call", {
+          method: "send",
+          params: {
+            provider: c.provider,
+            conversationId: c.id,
+            requestId,
+            remoteConversationId: c.remoteConversationId,
+            text: question,
+            attachments: images.map(({ preview, ...a }) => a),
+            thinking,
+          },
+        });
+      } catch (e) {
+        const ev: EngineEvent = {
+          kind: "error",
+          conversationId: c.id,
+          requestId,
+          detail: String(e),
+          status: "error",
+        };
+        const failed = applyEvent(c, ev);
+        setCache((cs) => ({ ...cs, [c.id]: failed }));
+        await call("save_conversation", { conversation: failed });
+        await refresh();
+      }
+    } catch (e) {
+      showNotice(String(e));
+    } finally {
+      sending.current = false;
+      setWorking(false);
+    }
+  }
+  async function switchProvider(next: Provider) {
+    if (next === provider || working) return;
+    await newChat();
+    setProvider(next);
+    localStorage.setItem("quickask-provider", next);
+  }
+  async function stop() {
+    const m = current?.messages.findLast((m) => m.requestId);
+    if (m)
+      await call("engine_call", {
+        method: "cancel",
+        params: { requestId: m.requestId },
+      }).catch((e) => showNotice(String(e)));
+  }
+  async function exportConversation(format: "md" | "pdf") {
+    if (!current) return;
+    setWorking(true);
+    try {
+      const path = await save({
+        defaultPath: `${current.title.replace(/[<>:"/\\|?*]/g, "_")}.${format}`,
+        filters: [{ name: format.toUpperCase(), extensions: [format] }],
+      });
+      if (!path) return;
+      await call("engine_call", {
+        method: "export",
+        params: { conversation: current, path, format, includeReasoning },
+      });
+      showNotice("已导出到所选位置", "success");
+      setExportOpen(false);
+    } catch (e) {
+      showNotice(String(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  const currentBusy = busy(current?.status);
+  const actionBusy =
+    working || currentBusy || history.some((c) => busy(c.status));
+  return (
+    <>
+      <main className="app-wrap">
+        <div
+          className={`shell ${expanded ? "is-expanded" : ""} ${historyOpen ? "history-open" : ""} ${settingsOpen ? "has-settings" : ""} ${settingsOpen || exportOpen ? "has-modal" : ""}`}
+          ref={shell}
+        >
+          {!desktop && (
+            <div className="preview-banner">
+              界面预览 · 连接供应商请使用桌面版
+            </div>
+          )}
+          <AnimatedRegion
+            open={expanded}
+            layoutKey={historyOpen}
+            className="conversation-region"
+          >
+            {expanded && (
+              <section className="conversation-panel">
+                <header
+                  className="conversation-header window-drag-region"
+                  onMouseDown={dragPanel}
+                >
+                  <span className="conversation-name">
+                    <ProviderLogo
+                      provider={current?.provider || provider}
+                      size={18}
+                    />
+                    <span className="conversation-title">{current?.title}</span>
+                  </span>
+                  <div>
+                    <button
+                      className="icon-button"
+                      title="导出对话"
+                      onClick={() => setExportOpen(true)}
+                    >
+                      <Download size={15} />
+                    </button>
+                    <button
+                      className="icon-button"
+                      title="新建对话 Ctrl+N"
+                      onClick={newChat}
+                    >
+                      <Plus size={17} />
+                    </button>
+                    <button
+                      className="icon-button"
+                      title="收起窗口 Esc"
+                      aria-label="收起窗口"
+                      onClick={hidePanel}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                </header>
+                <ConversationPane
+                  key={selected}
+                  messages={current?.messages || []}
+                  collapseThroughMessageId={collapseThroughMessageId}
+                  provider={current?.provider || provider}
+                  onRangeChange={(index) => {
+                    scrollIndex.current = index;
+                  }}
+                />
+              </section>
+            )}
+          </AnimatedRegion>
+          <section className="composer">
+            <div
+              className="brand-line window-drag-region"
+              onMouseDown={dragPanel}
+            >
+              <span className="app-name">
+                <Brand />
+                QuickAsk<span>AI</span>
+              </span>
+              <span className="context-label">
+                {selected ? "继续对话" : "随时一问，即刻开始"}
+              </span>
+              {!expanded && (
+                <button
+                  className="icon-button close-window"
+                  title="收起窗口 Esc"
+                  aria-label="收起窗口"
+                  onClick={hidePanel}
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+            <textarea
+              ref={input}
+              autoFocus
+              aria-label="提问输入框"
+              placeholder={selected ? "继续这个话题…" : "有什么想问的？"}
+              value={text}
+              rows={1}
+              onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                const files = [...e.clipboardData.files];
+                if (files.length) {
+                  e.preventDefault();
+                  addFiles(files);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            {!!attachments.length && (
+              <div className="attachment-strip">
+                {attachments.map((a) => (
+                  <div className="attachment" key={a.id}>
+                    <AttachmentImage attachment={a} />
+                    <button
+                      title="移除图片"
+                      onClick={() =>
+                        setAttachments((xs) => xs.filter((x) => x.id !== a.id))
+                      }
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="composer-actions">
+              <Menu.Root onOpenChange={setMenuOpen}>
+                <Menu.Trigger className="provider-button" disabled={working}>
+                  <ProviderLogo provider={provider} size={16} />
+                  {providerNames[provider]}
+                  <ChevronDown size={12} />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content className="dropdown" sideOffset={7}>
+                    {providers.map((p) => (
+                      <Menu.Item
+                        key={p}
+                        className="menu-item"
+                        onSelect={() => switchProvider(p)}
+                      >
+                        <ProviderLogo provider={p} size={17} />
+                        {providerNames[p]}
+                        {p === provider && <Check size={13} />}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
+              <label
+                className={`thinking-toggle ${thinking ? "active" : ""}`}
+                title={
+                  provider === "qianwen"
+                    ? "对应千问官网的思考研究模式"
+                    : provider === "doubao"
+                      ? "对应豆包官网的专家模式"
+                      : "需要官网提供并能确认思考模式"
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={thinking}
+                  onChange={(e) => setThinking(e.target.checked)}
+                />
+                深度思考
+              </label>
+              <label className="icon-button image-input" title="添加图片">
+                <ImagePlus size={17} />
+                <input
+                  aria-label="添加图片"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                  onChange={(e) => {
+                    addFiles([...(e.target.files || [])]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <span className="action-spacer" />
+              <span className="enter-label">
+                {currentBusy ? (
+                  <LoadingIndicator size={14} label="正在处理" />
+                ) : (
+                  <>
+                    发送 <kbd>↵</kbd>
+                  </>
+                )}
+              </span>
+              <button
+                className={`send-button ${currentBusy ? "stop" : ""}`}
+                aria-label={currentBusy ? "停止生成" : "发送消息"}
+                title={
+                  loginRequired && !currentBusy ? "请先在右下角登录" : undefined
+                }
+                disabled={
+                  !currentBusy &&
+                  ((!text.trim() && !attachments.length) ||
+                    working ||
+                    loginRequired)
+                }
+                onClick={currentBusy ? stop : send}
+              >
+                {currentBusy ? (
+                  <Square size={13} fill="currentColor" />
+                ) : (
+                  <ArrowUp size={18} />
+                )}
+              </button>
+            </div>
+          </section>
+          <section className="history-panel">
+            <div className="section-label">
+              <button
+                className="history-toggle"
+                aria-expanded={historyOpen}
+                aria-controls="recent-conversations"
+                onClick={() => {
+                  historyManuallyOpened.current = !historyOpen;
+                  setHistoryOpen(!historyOpen);
+                }}
+              >
+                <Clock3 size={12} />
+                最近对话
+                <ChevronDown
+                  size={12}
+                  className={historyOpen ? "rotated" : ""}
+                />
+              </button>
+              <button onClick={newChat}>
+                <Plus size={13} />
+                新对话 <kbd>{settings.newHotkey}</kbd>
+              </button>
+            </div>
+            <AnimatedRegion
+              open={historyOpen}
+              layoutKey={expanded}
+              className="history-region"
+            >
+              <div id="recent-conversations" className="history-content">
+                {history.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-icon">
+                      <MessageSquare size={21} />
+                      <span>✦</span>
+                    </div>
+                    <span>灵感从一个问题开始</span>
+                    <small>你的对话会保存在这里，随时回来继续。</small>
+                  </div>
+                ) : (
+                  <div
+                    className="history-list"
+                    role="listbox"
+                    aria-label="最近对话"
+                    onScroll={async (e) => {
+                      const el = e.currentTarget;
+                      if (
+                        hasMore &&
+                        el.scrollTop + el.clientHeight > el.scrollHeight - 30
+                      ) {
+                        setHasMore(false);
+                        const more = await call<Conversation[]>(
+                          "list_conversations",
+                          { offset: history.length },
+                        );
+                        setHistory((h) => [
+                          ...h,
+                          ...more.filter((m) => !h.some((c) => c.id === m.id)),
+                        ]);
+                        setHasMore(more.length === 50);
+                      }
+                    }}
+                  >
+                    {history.map((c, i) => (
+                      <button
+                        key={c.id}
+                        role="option"
+                        aria-selected={selected === c.id}
+                        data-history-id={c.id}
+                        className={`history-row ${selected === c.id ? "selected" : ""}`}
+                        onClick={() => choose(c.id)}
+                      >
+                        <span className="history-icon">
+                          <ProviderLogo provider={c.provider} size={18} />
+                        </span>
+                        <span className="history-title">{c.title}</span>
+                        <span className="history-provider">
+                          {providerNames[c.provider]}
+                        </span>
+                        <span className="history-status">
+                          {busy(c.status) && <LoadingIndicator size={10} />}
+                          {labels[c.status]}
+                        </span>
+                        <time>
+                          {new Intl.DateTimeFormat("zh-CN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }).format(c.updatedAt)}
+                        </time>
+                        {selected === c.id && <ArrowUpRight size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </AnimatedRegion>
+          </section>
+          {notice && (
+            <div className={`notice ${noticeKind}`} role="status">
+              <span>{notice}</span>
+              <button title="关闭提示" onClick={() => setNotice("")}>
+                <X size={12} />
+              </button>
+            </div>
+          )}
+          <footer>
+            <span className="keyboard-hint">
+              <kbd>esc</kbd>收起
+            </span>
+            <span
+              className={`connection ${connection}`}
+              role="status"
+              title={providerNames[provider]}
+            >
+              <i aria-hidden="true" />
+              {loginLabels[connection] || loginLabels.unchecked}
+            </span>
+            {["unchecked", "offline", "needs_login", "restricted"].includes(
+              connection,
+            ) && (
+              <button
+                className="footer-login"
+                type="button"
+                aria-label={`登录 ${providerNames[provider]}`}
+                title={
+                  connection === "restricted"
+                    ? "打开浏览器完成登录或验证"
+                    : undefined
+                }
+                disabled={actionBusy}
+                onClick={() => connect()}
+              >
+                登录
+              </button>
+            )}
+            {connection === "restricted" && (
+              <button
+                className="footer-login"
+                type="button"
+                disabled={actionBusy}
+                onClick={() => connect(true)}
+              >
+                重新检查
+              </button>
+            )}
+            <button
+              className="icon-button"
+              title="设置"
+              aria-label="设置"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <SettingsIcon size={15} />
+            </button>
+          </footer>
+          {settingsOpen && (
+            <SettingsPanel
+              value={settings}
+              onClose={() => setSettingsOpen(false)}
+              onSave={async (value) => {
+                try {
+                  await call("save_settings", { value });
+                  setSettings(value);
+                  setSettingsOpen(false);
+                  showNotice("设置已保存", "success");
+                } catch (e) {
+                  throw e;
+                }
+              }}
+              working={actionBusy}
+            />
+          )}
+          {exportOpen && (
+            <div
+              className="overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label="导出对话"
+            >
+              <div className="dialog">
+                <header>
+                  <h2>分享这段对话</h2>
+                  <button
+                    className="icon-button"
+                    onClick={() => setExportOpen(false)}
+                  >
+                    <X size={17} />
+                  </button>
+                </header>
+                <p>让一个好问题，走得更远。</p>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={includeReasoning}
+                    onChange={(e) => setIncludeReasoning(e.target.checked)}
+                  />
+                  包含思考过程
+                </label>
+                <div className="export-options">
+                  <button
+                    disabled={working}
+                    onClick={() => exportConversation("md")}
+                  >
+                    <Download size={19} />
+                    <strong>Markdown</strong>
+                    <small>保留原文和附件</small>
+                  </button>
+                  <button
+                    disabled={working}
+                    onClick={() => exportConversation("pdf")}
+                  >
+                    <PanelTop size={19} />
+                    <strong>阅读版 PDF</strong>
+                    <small>A4 排版 · 公式与代码</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </>
+  );
+}
+function SettingsPanel({
+  value,
+  onSave,
+  onClose,
+  working,
+}: {
+  value: Settings;
+  onSave: (s: Settings) => Promise<void>;
+  onClose: () => void;
+  working: boolean;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState("");
+  const set = <K extends keyof Settings>(key: K, v: Settings[K]) =>
+    setDraft((s) => ({ ...s, [key]: v }));
+  return (
+    <div
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="设置"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="dialog settings-dialog">
+        <header>
+          <h2>偏好设置</h2>
+          <button
+            className="icon-button"
+            aria-label="关闭设置"
+            onClick={onClose}
+          >
+            <X size={17} />
+          </button>
+        </header>
+        <div className="dialog-body">
+          <div className="setting-row">
+            <label>
+              唤起快捷键<small>在任意应用中呼出 QuickAskAI</small>
+            </label>
+            <ShortcutRecorder
+              label="唤起快捷键"
+              value={draft.hotkey}
+              onChange={(value) => set("hotkey", value)}
+            />
+          </div>
+          <div className="setting-row">
+            <label>新建对话快捷键</label>
+            <ShortcutRecorder
+              label="新建对话快捷键"
+              value={draft.newHotkey}
+              onChange={(value) => set("newHotkey", value)}
+            />
+          </div>
+          <div className="setting-row">
+            <label>再次唤起时</label>
+            <select
+              aria-label="再次唤起时"
+              value={draft.reopen}
+              onChange={(e) =>
+                set("reopen", e.target.value as Settings["reopen"])
+              }
+            >
+              <option value="timeout">超过指定时间后新建</option>
+              <option value="restore">始终恢复现场</option>
+              <option value="new">始终进入新对话</option>
+            </select>
+          </div>
+          {draft.reopen === "timeout" && (
+            <div className="setting-row">
+              <label>隐藏多久后新建</label>
+              <span>
+                <input
+                  className="number"
+                  type="number"
+                  min="0.1"
+                  max="168"
+                  step="0.5"
+                  value={draft.timeoutHours}
+                  onChange={(e) => set("timeoutHours", Number(e.target.value))}
+                />{" "}
+                小时
+              </span>
+            </div>
+          )}
+          <div className="setting-row">
+            <label>
+              后台策略<small>省内存模式空闲 10 分钟后关闭浏览器</small>
+            </label>
+            <select
+              value={draft.memoryMode}
+              onChange={(e) =>
+                set("memoryMode", e.target.value as Settings["memoryMode"])
+              }
+            >
+              <option value="eco">省内存</option>
+              <option value="ready">保持就绪</option>
+            </select>
+          </div>
+          <div className="setting-row">
+            <label>外观</label>
+            <select
+              value={draft.theme}
+              onChange={(e) =>
+                set("theme", e.target.value as Settings["theme"])
+              }
+            >
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="settings-error">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button
+            className="primary"
+            disabled={
+              working ||
+              !draft.hotkey ||
+              !draft.newHotkey ||
+              !Number.isFinite(draft.timeoutHours) ||
+              draft.timeoutHours <= 0
+            }
+            onClick={async () => {
+              setError("");
+              try {
+                await onSave(draft);
+              } catch (e) {
+                setError(String(e));
+              }
+            }}
+          >
+            保存设置
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

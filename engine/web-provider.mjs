@@ -1,0 +1,306 @@
+import { join } from "node:path";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { launchManagedBrowser, setBrowserVisibility } from "./browser.mjs";
+import { resolveBrowser } from "./browser-discovery.mjs";
+
+export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Only retry read-only login observations invalidated by document navigation.
+// Closed windows, service restrictions and other protocol errors remain fatal.
+export function isLoginNavigationError(error) {
+  return /Execution context was destroyed|Cannot find context with (?:specified id|id \d+)/i.test(
+    error?.message || "",
+  );
+}
+export function restrictionFromText(text = "") {
+  const match = text.match(
+    /(?:你的|您的|该)?(?:账号|帐号|账户)已被(?:禁言|封禁|限制)[^\n]{0,120}|(?:操作|请求|访问)(?:过于|太)?频繁[^\n]{0,80}|请求次数(?:已)?(?:达到|超过)[^\n]{0,80}|请完成(?:安全|人机|滑块)验证[^\n]{0,80}/,
+  );
+  return match?.[0] || null;
+}
+export class WebProvider {
+  constructor(dir, emit, { name, origin, profile, input }) {
+    Object.assign(this, {
+      dir,
+      emit,
+      name,
+      origin,
+      profile,
+      input,
+    });
+    this.settings = {};
+    this.context = null;
+    this.page = null;
+    this.pageStates = new WeakMap();
+    this.loginBusy = false;
+    this.blocked = null;
+    this.restrictionFile = join(dir, "restriction.json");
+  }
+  async configure(settings) {
+    if (this.context && settings.browserPath !== this.settings.browserPath)
+      await this.close();
+    this.settings = settings;
+    try {
+      this.blocked = JSON.parse(
+        await readFile(this.restrictionFile, "utf8"),
+      ).detail;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  assertAvailable() {
+    if (this.blocked)
+      throw new Error(
+        `${this.name}已暂停请求：${this.blocked}。请先在官网确认恢复，再点击右下角的重新检查。`,
+      );
+    if (this.loginBusy) throw new Error("请先完成登录。");
+  }
+  async block(detail) {
+    this.blocked = detail;
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(
+      this.restrictionFile,
+      JSON.stringify({ detail, detectedAt: Date.now() }),
+    );
+    this.emit({
+      kind: "connection",
+      status: "restricted",
+      detail: `${this.name}：${detail}，已暂停后续请求。`,
+    });
+    throw new Error(`${this.name}：${detail}，未自动重试。`);
+  }
+  async inspectRestriction() {
+    // Exact service-notice phrases only, rather than generic words such as "封号"
+    // that can legitimately appear in a user's question or model response.
+    const notices = await this.page.evaluate(() => {
+      if (!document.body) return "";
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      const texts = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (
+          node.parentElement?.closest(
+            'script,style,textarea,[contenteditable],.ds-markdown,.qk-markdown,.flow-markdown-body,.md-box-root,[data-testid="message_text_content"],[data-testid="attachment_file_item"],[data-testid="message_nested_content_file_name"],[data-message-id],[data-message-author-role],article',
+          )
+        )
+          continue;
+        if (node.parentElement?.checkVisibility() && node.textContent?.trim())
+          texts.push(node.textContent);
+      }
+      return texts.join("\n");
+    });
+    const detail = restrictionFromText(notices);
+    if (detail) await this.block(detail);
+  }
+  async clearRestriction() {
+    this.blocked = null;
+    await rm(this.restrictionFile, { force: true });
+  }
+  async createContext(visible, initialUrl) {
+    let browser;
+    try {
+      browser = resolveBrowser(this.settings.browserPath);
+    } catch (error) {
+      if (!visible)
+        this.emit({
+          kind: "connection",
+          status: "offline",
+          detail: error.message,
+        });
+      throw error;
+    }
+    const legacyBrowser = process.platform === "win32" ? "Edge" : "Chrome";
+    // Keep the old profile available for the original browser.
+    const profile =
+      browser.name && browser.name !== legacyBrowser
+        ? this.profile + "-" + browser.name.toLowerCase()
+        : this.profile;
+    return launchManagedBrowser(profile, browser.path, visible, initialUrl);
+  }
+  pageState(page = this.page) {
+    let state = this.pageStates.get(page);
+    if (!state) {
+      state = { epoch: 0 };
+      this.pageStates.set(page, state);
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) state.epoch++;
+      });
+    }
+    return state;
+  }
+  async open(visible = false, initialUrl = "about:blank") {
+    if (this.context && this.context.browser()?.isConnected() === false) {
+      this.context = null;
+      this.page = null;
+    }
+    if (this.context && !this.context.setVisible && this.visible !== visible)
+      await this.close();
+    if (!this.context) {
+      if (!visible) this.emit({ kind: "connection", status: "connecting" });
+      const context = await this.createContext(visible, initialUrl);
+      this.context = context;
+      this.visible = visible;
+      context.on("close", () => {
+        if (this.context === context) {
+          this.context = null;
+          this.page = null;
+        }
+      });
+    }
+    const recovered = !this.page || this.page.isClosed();
+    if (recovered) {
+      const pages = this.context.pages();
+      this.page =
+        pages.find((p) => this.isProviderPage(p.url())) ||
+        pages.find((p) => p.url() === "about:blank");
+      if (!this.page && initialUrl !== "about:blank") {
+        this.page = await this.context
+          .waitForEvent("page", { timeout: 1500 })
+          .catch(() => null);
+      }
+      this.page ||= await this.context.newPage();
+    }
+    this.page.setDefaultTimeout(15000);
+    // A closed last tab may leave an Edge process but no native window. Recover
+    // the page first, then apply visibility to the window that actually exists.
+    // Explicit login must also restore a manually minimized/hidden window;
+    // managedVisible only records our last command, not the user's actions.
+    if (
+      this.context.setVisible &&
+      (visible || recovered || this.context.managedVisible !== visible)
+    ) {
+      const applied = await setBrowserVisibility(this.context, visible);
+      if (visible && !applied)
+        throw new Error("无法显示登录窗口，请再次连接；登录资料已保留。");
+    }
+    this.visible = visible;
+  }
+  isProviderPage(value) {
+    try {
+      return new URL(value).origin === new URL(this.origin).origin;
+    } catch {
+      return false;
+    }
+  }
+  async close() {
+    const context = this.context;
+    this.context = null;
+    this.page = null;
+    await context?.close().catch(() => {});
+  }
+  async loggedIn() {
+    return (await this.page.locator(this.input).count()) > 0;
+  }
+  async showLogin() {}
+  async login() {
+    if (this.loginBusy) throw new Error("登录窗口已经打开。");
+    this.loginBusy = true;
+    let loginPage,
+      revision = 0;
+    const navigated = (frame) => {
+      if (frame === loginPage.mainFrame()) revision++;
+    };
+    try {
+      // Open the provider URL immediately, even before CDP has attached. An
+      // unsuccessful attachment must not strand the user on about:blank.
+      await this.open(true, this.origin);
+      loginPage = this.page;
+      loginPage.on("framenavigated", navigated);
+      this.emit({
+        kind: "connection",
+        status: "login",
+        detail: `请在浏览器中完成${this.name}登录。`,
+      });
+      try {
+        if (!this.isProviderPage(this.page.url()))
+          await this.page.goto(this.origin, {
+            waitUntil: "domcontentloaded",
+            timeout: 45000,
+          });
+        else
+          await this.page.waitForLoadState("domcontentloaded", {
+            timeout: 45000,
+          });
+        await this.page.bringToFront();
+        await this.showLogin();
+      } catch (error) {
+        // Login can redirect while the initial dialog is being observed.
+        // Do not replay clicks; continue observing the new document instead.
+        if (!isLoginNavigationError(error)) throw error;
+      }
+      const deadline = Date.now() + 300000;
+      while (Date.now() < deadline) {
+        if (!this.page || this.page.isClosed())
+          throw new Error("登录窗口已关闭。");
+        const observedRevision = revision;
+        try {
+          await this.inspectRestriction();
+          if (await this.loggedIn()) {
+            await delay(600);
+            // Confirm twice in the same document; a redirect resets the
+            // confirmation even if both the old and new page appear logged in.
+            if (revision !== observedRevision || !(await this.loggedIn()))
+              continue;
+            await this.inspectRestriction();
+            if (revision !== observedRevision) continue;
+            await this.clearRestriction();
+            // Preserve the authenticated browser session in the background.
+            if (this.context.setVisible) await this.open(false);
+            else await this.close();
+            const warning = this.context?.visibilityWarning || undefined;
+            this.emit({
+              kind: "connection",
+              status: "ready",
+              detail: `已连接${this.name}${warning ? "；" + warning : ""}`,
+            });
+            return { connected: true, warning };
+          }
+        } catch (error) {
+          if (!this.page || this.page.isClosed())
+            throw new Error("登录窗口已关闭。");
+          if (!isLoginNavigationError(error)) throw error;
+          await delay(200);
+          continue;
+        }
+        await delay(1000);
+      }
+      throw new Error("登录超时，请重新连接。");
+    } catch (error) {
+      const reason = error.message
+        .replace(/\u001b\[[0-9;]*m/g, "")
+        .split(/\r?\n|Call log:/)[0]
+        .trim();
+      console.error(`[${this.name}/login] ${reason}`);
+      const detail = `无法打开${this.name}登录页面：${reason}`;
+      this.emit({
+        kind: "connection",
+        status: this.blocked ? "restricted" : "offline",
+        detail,
+      });
+      throw new Error(detail);
+    } finally {
+      loginPage?.off("framenavigated", navigated);
+      this.loginBusy = false;
+    }
+  }
+  async check() {
+    if (this.loginBusy) throw new Error("请先完成登录。");
+    await this.open();
+    if (!this.page.url().startsWith(this.origin))
+      await this.page.goto(this.origin, { waitUntil: "domcontentloaded" });
+    // A manual check may re-read a previously restricted page once, never send.
+    else if (this.blocked)
+      await this.page.reload({ waitUntil: "domcontentloaded" });
+    await this.page.locator(this.input).first().waitFor({ timeout: 20000 });
+    await this.inspectRestriction();
+    if (!(await this.loggedIn())) {
+      this.emit({ kind: "connection", status: "needs_login" });
+      throw new Error(`请在右下角登录${this.name}。`);
+    }
+    await this.clearRestriction();
+    this.emit({ kind: "connection", status: "ready" });
+    return { connected: true };
+  }
+}
