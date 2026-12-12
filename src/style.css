@@ -338,6 +338,13 @@ textarea::placeholder {
 .history-panel {
   border-top: 1px solid var(--line);
   padding: 15px 11px 10px;
+  position: relative;
+}
+.history-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
   background: linear-gradient(var(--raised), var(--surface));
 }
 .section-label {

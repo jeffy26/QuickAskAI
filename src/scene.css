@@ -1,0 +1,60 @@
+.scene-sky,
+.scene-near {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+  animation: scene-fade 10s ease-in-out both;
+  transition: filter 0.22s ease-out;
+}
+.shell[data-scene-exit] :is(.scene-sky, .scene-near) {
+  filter: opacity(0);
+}
+.scene-near {
+  z-index: 2;
+  mask-image: radial-gradient(
+    ellipse at center,
+    #0005 15%,
+    #0008 58%,
+    black 100%
+  );
+}
+.shell:has(.scene-sky) {
+  --muted: color-mix(in srgb, var(--ink) 72%, var(--surface));
+}
+.shell:has(.scene-sky)
+  :is(
+    .conversation-title,
+    .context-label,
+    .section-label,
+    .keyboard-hint,
+    .history-provider,
+    .icon-button
+  ) {
+  color: var(--muted);
+}
+.shell:has(.scene-sky) :is(.conversation-header, .history-panel, footer) {
+  background-color: color-mix(in srgb, var(--surface) 39%, transparent);
+}
+.shell:has(.scene-sky) textarea::placeholder {
+  color: var(--muted);
+}
+@keyframes scene-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-sky,
+  .scene-near {
+    animation: none;
+  }
+}

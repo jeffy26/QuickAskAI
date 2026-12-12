@@ -1192,6 +1192,45 @@ try {
   console.log(
     "Doubao UI passed: provider selection/persistence, draft isolation, images, pending delivery, reasoning/answer stream, provider-scoped status and remote conversation continuation.",
   );
+  // Only the live answer can start a scene, once per submitted request.
+  await prompt.fill("明天成都天气怎么样？");
+  await prompt.press("Enter");
+  await page.waitForFunction(
+    () => window.fixture.task()?.text === "明天成都天气怎么样？",
+  );
+  const scene = page.locator(".scene-sky");
+  await page.evaluate(() => window.fixture.stream("", 1, "可能有雷雨。"));
+  await page.locator(".reasoning").filter({ hasText: "可能有雷雨" }).waitFor();
+  assert.equal(await scene.count(), 0);
+  await page.evaluate(() => window.fixture.stream("明天成都有小雪。", 2));
+  await page.locator('[data-scene="snow"]').waitFor();
+  const started = Date.now();
+  await page.evaluate(() =>
+    window.fixture.stream("明天成都有小雪。后天有雨。", 3),
+  );
+  await prompt.fill("下一条草稿");
+  assert.equal(await scene.getAttribute("data-scene"), "snow");
+  await scene.waitFor({ state: "detached", timeout: 12500 });
+  assert.ok(Date.now() - started >= 9500);
+  await page.evaluate(async () => {
+    await window.fixture.stream("明天成都有小雪。后天有雨。注意保暖。", 4);
+    await window.fixture.event({ ...window.fixture.task(), kind: "completed" });
+  });
+  await page.getByLabel("发送消息", { exact: true }).waitFor();
+  assert.equal(await scene.count(), 0);
+  assert.equal(await prompt.inputValue(), "下一条草稿");
+  await prompt.fill("春节快乐！");
+  await prompt.press("Enter");
+  await page.waitForFunction(
+    () => window.fixture.task()?.text === "春节快乐！",
+  );
+  await page.evaluate(() => window.fixture.stream("新春快乐！", 1));
+  await page.locator('[data-scene="spring-festival"]').waitFor();
+  await page.getByRole("button", { name: "收起窗口", exact: true }).click();
+  await scene.waitFor({ state: "detached" });
+  console.log(
+    "Scene UI passed: live answer only, timed cleanup, draft input, no replay, festival and hide.",
+  );
   const recoveredPage = await browser.newPage({
     viewport: { width: 744, height: 500 },
   });

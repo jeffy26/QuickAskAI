@@ -51,6 +51,7 @@ import { AnimatedRegion } from "./AnimatedRegion";
 import { usePanelWindow } from "./usePanelWindow";
 import { ProviderLogo } from "./ProviderLogo";
 import { LoadingIndicator } from "./LoadingIndicator";
+import { SceneLayer, useReplyScene } from "./SceneLayer";
 const id = () => crypto.randomUUID();
 const labels: Record<string, string> = {
   draft: "草稿",
@@ -153,6 +154,9 @@ export default function App() {
   const scrollIndex = useRef(0);
   const [wakeCount, setWakeCount] = useState(0);
   const current = selected ? cache[selected] : undefined;
+  const { playing, leaving, beginTurn, clearScene } = useReplyScene(
+    current?.messages.at(-1),
+  );
   const expanded = !!current && current.messages.length > 0;
   useEffect(() => {
     if (!desktop || provider === "deepseek" || working || busy(current?.status))
@@ -273,13 +277,14 @@ export default function App() {
     return s.selected;
   }, [refresh]);
   const hidePanel = useCallback(async () => {
+    clearScene();
     try {
       await persistDraft();
       await call("hide_window");
     } catch (e) {
       showNotice(String(e));
     }
-  }, [persistDraft, showNotice]);
+  }, [persistDraft, showNotice, clearScene]);
   const dragPanel = (e: ReactMouseEvent<HTMLElement>) => {
     if (
       !desktop ||
@@ -296,6 +301,7 @@ export default function App() {
       .catch((e) => showNotice(String(e)));
   };
   const newChat = useCallback(async () => {
+    clearScene();
     ++selectionRequest.current;
     await persistDraft();
     setSelected(null);
@@ -305,7 +311,7 @@ export default function App() {
     setAttachments([]);
     setNotice("");
     input.current?.focus({ preventScroll: true });
-  }, [persistDraft]);
+  }, [persistDraft, clearScene]);
   const choose = useCallback(
     async (target: string) => {
       if (target === state.current.selected) {
@@ -315,6 +321,7 @@ export default function App() {
         return;
       }
       const request = ++selectionRequest.current;
+      clearScene();
       await persistDraft();
       const c = cleanQianwenHistory(
         await call<Conversation>("get_conversation", { id: target }),
@@ -344,7 +351,7 @@ export default function App() {
         input.current?.focus({ preventScroll: true });
       }, 30);
     },
-    [persistDraft],
+    [persistDraft, clearScene],
   );
   useEffect(() => {
     if (!desktop) return;
@@ -607,6 +614,7 @@ export default function App() {
       const question = text;
       const images = attachments;
       await call("save_conversation", { conversation: c });
+      beginTurn(requestId, question);
       flushSync(() => {
         setCache((cs) => ({ ...cs, [c.id]: c }));
         setSelected(c.id);
@@ -693,7 +701,9 @@ export default function App() {
         <div
           className={`shell ${expanded ? "is-expanded" : ""} ${historyOpen ? "history-open" : ""} ${settingsOpen ? "has-settings" : ""} ${settingsOpen || exportOpen ? "has-modal" : ""}`}
           ref={shell}
+          data-scene-exit={leaving || undefined}
         >
+          {playing && <SceneLayer key={playing.requestId} scene={playing} />}
           {!desktop && (
             <div className="preview-banner">
               界面预览 · 连接供应商请使用桌面版
