@@ -159,7 +159,8 @@ function fireworks(
   const colors = spring
     ? ["#e94b2f", "#ffbb3c", "#ffdf85"]
     : ["#ffa544", "#c773ec", "#68acf7", "#f46595"];
-  for (let i = 0; i < 9; i++) {
+  const newest = Math.floor(t / 1.05);
+  for (let i = Math.max(0, newest - 2); i <= newest; i++) {
     const age = t - i * 1.05;
     if (age < 0 || age > 2.4) continue;
     const x = w * [0.78, 0.26, 0.61, 0.88, 0.13][i % 5],
@@ -247,6 +248,7 @@ export function paintScene(
   front: HTMLCanvasElement,
   scene: Scene,
   dark: boolean,
+  reducedMotion: boolean,
 ) {
   const w = Math.max(1, back.clientWidth),
     h = Math.max(1, back.clientHeight);
@@ -322,15 +324,16 @@ export function paintScene(
       glow(c, x, y, 56, "#fffbe5");
       orb(c, x, y, 24, "#fffce7");
     }
-    if (kind === "storm") {
+    if (kind === "storm" && !reducedMotion) {
+      const cycle = t % 11;
       for (const [at, origin] of [
         [1.3, 0.75],
         [4.7, 0.32],
         [7.35, 0.61],
       ]) {
-        if (Math.abs(t - at) > 0.45) continue;
+        if (Math.abs(cycle - at) > 0.45) continue;
         c.save();
-        c.globalAlpha = Math.exp(-((t - at) ** 2) / 0.032) * 0.6;
+        c.globalAlpha = Math.exp(-((cycle - at) ** 2) / 0.032) * 0.6;
         c.translate(w * origin, 0);
         glow(c, 0, 32, 150, "#f6f0ff");
         c.strokeStyle = "#f6faff";

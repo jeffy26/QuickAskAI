@@ -1192,7 +1192,13 @@ try {
   console.log(
     "Doubao UI passed: provider selection/persistence, draft isolation, images, pending delivery, reasoning/answer stream, provider-scoped status and remote conversation continuation.",
   );
-  // Only the live answer can start a scene, once per submitted request.
+  // The Windows reduced-motion setting previously froze the canvas and skipped the fade.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const closeAnimation = page.getByRole("button", {
+    name: "关闭动画",
+    exact: true,
+  });
+  assert.equal(await closeAnimation.count(), 0);
   await prompt.fill("明天成都天气怎么样？");
   await prompt.press("Enter");
   await page.waitForFunction(
@@ -1202,23 +1208,59 @@ try {
   await page.evaluate(() => window.fixture.stream("", 1, "可能有雷雨。"));
   await page.locator(".reasoning").filter({ hasText: "可能有雷雨" }).waitFor();
   assert.equal(await scene.count(), 0);
-  await page.evaluate(() => window.fixture.stream("明天成都有小雪。", 2));
-  await page.locator('[data-scene="snow"]').waitFor();
-  const started = Date.now();
+  await page.evaluate(() => window.fixture.stream("明天成都有小雨。", 2));
+  await page.locator('[data-scene="rain"][data-ready]').waitFor();
+  await page.waitForFunction(
+    () => {
+      const opacity = Number(
+        getComputedStyle(document.querySelector(".scene-sky")).opacity,
+      );
+      return opacity > 0.05 && opacity < 0.9;
+    },
+    undefined,
+    { timeout: 2500 },
+  );
+  const frame = () =>
+    scene.evaluate((canvas) => {
+      const ctx = canvas.getContext("2d");
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 0;
+      for (let i = 0; i < pixels.length; i += 64)
+        hash = (hash * 31 + pixels[i]) | 0;
+      return hash;
+    });
+  const firstFrame = await frame();
   await page.evaluate(() =>
-    window.fixture.stream("明天成都有小雪。后天有雨。", 3),
+    window.fixture.stream("明天成都有小雨。后天有雪。", 3),
   );
   await prompt.fill("下一条草稿");
-  assert.equal(await scene.getAttribute("data-scene"), "snow");
-  await scene.waitFor({ state: "detached", timeout: 12500 });
-  assert.ok(Date.now() - started >= 9500);
+  await page.waitForTimeout(350);
+  assert.notEqual(await frame(), firstFrame);
+  await page.waitForTimeout(10200);
+  assert.equal(await scene.getAttribute("data-scene"), "rain");
+  assert.equal(await scene.evaluate((c) => getComputedStyle(c).opacity), "1");
+  const lateFrame = await frame();
+  await page.waitForTimeout(350);
+  assert.notEqual(await frame(), lateFrame);
+  await closeAnimation.click();
+  await page.waitForFunction(
+    () => {
+      const sky = document.querySelector(".scene-sky");
+      return sky && Number(getComputedStyle(sky).opacity) < 0.95;
+    },
+    undefined,
+    { timeout: 1200 },
+  );
+  await scene.waitFor({ state: "detached", timeout: 1500 });
+  assert.equal(await closeAnimation.count(), 0);
   await page.evaluate(async () => {
-    await window.fixture.stream("明天成都有小雪。后天有雨。注意保暖。", 4);
+    await window.fixture.stream("明天成都有小雨。后天有雪。注意保暖。", 4);
     await window.fixture.event({ ...window.fixture.task(), kind: "completed" });
   });
   await page.getByLabel("发送消息", { exact: true }).waitFor();
   assert.equal(await scene.count(), 0);
   assert.equal(await prompt.inputValue(), "下一条草稿");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await prompt.fill("春节快乐！");
   await prompt.press("Enter");
   await page.waitForFunction(
@@ -1226,10 +1268,23 @@ try {
   );
   await page.evaluate(() => window.fixture.stream("新春快乐！", 1));
   await page.locator('[data-scene="spring-festival"]').waitFor();
+  await page.evaluate(() =>
+    window.fixture.event({ ...window.fixture.task(), kind: "completed" }),
+  );
+  await prompt.fill("继续聊聊");
+  await prompt.press("Enter");
+  await page.waitForFunction(() => window.fixture.task()?.text === "继续聊聊");
+  await page.evaluate(() => window.fixture.stream("好的。", 1));
+  await page.waitForTimeout(500);
+  assert.equal(await scene.getAttribute("data-scene"), "spring-festival");
   await page.getByRole("button", { name: "收起窗口", exact: true }).click();
   await scene.waitFor({ state: "detached" });
+  await page.evaluate(() => window.fixture.show());
+  await page.locator('[data-scene="spring-festival"]').waitFor();
+  await page.getByRole("button", { name: "新建对话 Ctrl+N" }).click();
+  await scene.waitFor({ state: "detached" });
   console.log(
-    "Scene UI passed: live answer only, timed cleanup, draft input, no replay, festival and hide.",
+    "Scene UI passed: reduced-motion rain, fade-in/out, continued motion beyond 10 seconds, manual close, no replay, follow-up, hide/resume and new chat.",
   );
   const recoveredPage = await browser.newPage({
     viewport: { width: 744, height: 500 },

@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Clock3,
   ImagePlus,
+  CircleX,
   X,
   Square,
   Download,
@@ -154,9 +155,15 @@ export default function App() {
   const scrollIndex = useRef(0);
   const [wakeCount, setWakeCount] = useState(0);
   const current = selected ? cache[selected] : undefined;
-  const { playing, leaving, beginTurn, clearScene } = useReplyScene(
-    current?.messages.at(-1),
-  );
+  const {
+    playing,
+    leaving,
+    beginTurn,
+    clearScene,
+    dismissScene,
+    pauseScene,
+    resumeScene,
+  } = useReplyScene(current?.messages.at(-1));
   const expanded = !!current && current.messages.length > 0;
   useEffect(() => {
     if (!desktop || provider === "deepseek" || working || busy(current?.status))
@@ -277,14 +284,15 @@ export default function App() {
     return s.selected;
   }, [refresh]);
   const hidePanel = useCallback(async () => {
-    clearScene();
     try {
       await persistDraft();
+      pauseScene();
       await call("hide_window");
     } catch (e) {
+      resumeScene();
       showNotice(String(e));
     }
-  }, [persistDraft, showNotice, clearScene]);
+  }, [persistDraft, showNotice, pauseScene, resumeScene]);
   const dragPanel = (e: ReactMouseEvent<HTMLElement>) => {
     if (
       !desktop ||
@@ -435,6 +443,7 @@ export default function App() {
       listen<{ reset: boolean }>("app-shown", async ({ payload }) => {
         setWakeCount((value) => value + 1);
         if (payload.reset) await newChat();
+        resumeScene();
         input.current?.focus({ preventScroll: true });
       }),
       listen("request-hide", () => hidePanel()),
@@ -458,7 +467,7 @@ export default function App() {
       disposed = true;
       pending.forEach((p) => p.then((fn) => fn()));
     };
-  }, [persistDraft, newChat, refresh, hidePanel]);
+  }, [persistDraft, newChat, refresh, hidePanel, resumeScene]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.isComposing || settingsOpen || exportOpen || menuOpen) return;
@@ -1020,9 +1029,21 @@ export default function App() {
             </div>
           )}
           <footer>
-            <span className="keyboard-hint">
-              <kbd>esc</kbd>收起
-            </span>
+            {playing ? (
+              <button
+                type="button"
+                className="scene-close"
+                disabled={leaving}
+                onClick={dismissScene}
+              >
+                <CircleX size={13} aria-hidden="true" />
+                关闭动画
+              </button>
+            ) : (
+              <span className="keyboard-hint">
+                <kbd>esc</kbd>收起
+              </span>
+            )}
             <span
               className={`connection ${connection}`}
               role="status"

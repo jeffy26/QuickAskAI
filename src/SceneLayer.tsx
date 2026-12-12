@@ -6,7 +6,7 @@ import { particleArt, particleKind, particleMotion } from "./sceneParticles";
 import type { createParticleRenderer } from "./scene3d";
 import "./scene.css";
 
-const duration = 10_000;
+const exitMs = 480;
 type Playing = Scene & { requestId: string };
 
 export function useReplyScene(latest?: Message) {
@@ -15,9 +15,14 @@ export function useReplyScene(latest?: Message) {
     intent: ReturnType<typeof sceneIntent>;
   } | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [hidden, setHidden] = useState(document.hidden);
+  const pauseScene = useCallback(() => setHidden(true), []);
+  const resumeScene = useCallback(() => setHidden(false), []);
   const clearScene = useCallback(() => {
     pending.current = null;
     setPlaying(null);
+    setLeaving(false);
   }, []);
 
   const beginTurn = (requestId: string, question: string) => {
@@ -26,12 +31,10 @@ export function useReplyScene(latest?: Message) {
   };
 
   useEffect(() => {
-    const hidden = () => {
-      if (document.hidden) clearScene();
-    };
-    document.addEventListener("visibilitychange", hidden);
-    return () => document.removeEventListener("visibilitychange", hidden);
-  }, [clearScene]);
+    const onVisibility = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   useEffect(() => {
     if (!latest || latest.role !== "assistant") return;
@@ -48,24 +51,41 @@ export function useReplyScene(latest?: Message) {
       return;
     }
     const turn = pending.current;
-    if (!turn || turn.requestId !== requestId || document.hidden) return;
+    if (!turn || turn.requestId !== requestId || hidden) return;
     const complete = status === "complete";
     const scene = matchScene(turn.intent, content, complete);
     if (scene || complete) pending.current = null;
-    if (scene) setPlaying({ ...scene, requestId });
-  }, [latest?.requestId, latest?.content, latest?.status, playing, clearScene]);
+    if (scene) {
+      setLeaving(false);
+      setPlaying({ ...scene, requestId });
+    }
+  }, [
+    latest?.requestId,
+    latest?.content,
+    latest?.status,
+    playing,
+    hidden,
+    clearScene,
+  ]);
 
-  const leaving = !!playing && latest?.requestId !== playing.requestId;
   useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(
-      () => setPlaying(null),
-      leaving ? 240 : duration,
-    );
+    if (!leaving) return;
+    const timer = window.setTimeout(() => {
+      setPlaying(null);
+      setLeaving(false);
+    }, exitMs);
     return () => window.clearTimeout(timer);
-  }, [playing, leaving]);
+  }, [leaving]);
 
-  return { playing, leaving, beginTurn, clearScene };
+  return {
+    playing: hidden ? null : playing,
+    leaving,
+    dismissScene: () => setLeaving(true),
+    beginTurn,
+    clearScene,
+    pauseScene,
+    resumeScene,
+  };
 }
 
 export function SceneLayer({ scene }: { scene: Playing }) {
@@ -77,17 +97,16 @@ export function SceneLayer({ scene }: { scene: Playing }) {
     const near = front.current!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
-    const started = performance.now();
     const host = spatial.current!;
     const kind = particleKind(scene.kind);
     const art = kind && particleArt(kind);
     const motion = kind && particleMotion(kind, scene.strength);
     let gpu: ReturnType<typeof createParticleRenderer>;
     let disposed = false;
-    if (art && motion && !reduced.matches) {
+    if (art && motion) {
       import("./scene3d")
         .then(({ createParticleRenderer }) => {
-          if (!disposed && !reduced.matches)
+          if (!disposed)
             gpu = createParticleRenderer(host, art, motion.particles);
         })
         .catch(() => {
@@ -95,6 +114,8 @@ export function SceneLayer({ scene }: { scene: Playing }) {
         });
     }
     let frame = 0;
+    let seconds = 0;
+    let lastFrame = 0;
     const render = () => {
       cancelAnimationFrame(frame);
       const theme = document.documentElement.dataset.theme;
@@ -103,6 +124,7 @@ export function SceneLayer({ scene }: { scene: Playing }) {
         near,
         scene,
         theme === "dark" || (theme === "system" && dark.matches),
+        reduced.matches,
       );
       const width = sky.clientWidth,
         height = sky.clientHeight;
@@ -126,14 +148,19 @@ export function SceneLayer({ scene }: { scene: Playing }) {
           ctx.restore();
         }
       };
-      if (reduced.matches) {
-        draw(3.2);
-        return;
-      }
+      // Keep time continuous across resizing and cap the cost of long-running scenes.
+      const interval = 1000 / (reduced.matches ? 24 : 30);
       const animate = (now: number) => {
-        const elapsed = now - started;
-        if (elapsed >= duration) return;
-        draw(elapsed / 1000);
+        const elapsed = now - lastFrame;
+        if (!lastFrame || elapsed >= interval - 1) {
+          if (lastFrame)
+            seconds +=
+              (Math.min(elapsed, 100) / 1000) * (reduced.matches ? 0.58 : 1);
+          lastFrame = now;
+          draw(seconds);
+          if (!sky.hasAttribute("data-ready"))
+            sky.setAttribute("data-ready", "");
+        }
         frame = requestAnimationFrame(animate);
       };
       frame = requestAnimationFrame(animate);

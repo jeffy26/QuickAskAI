@@ -1180,8 +1180,13 @@ footer {
   *:before,
   *:after {
     animation: none !important;
-    transition: none !important;
     scroll-behavior: auto !important;
+  }
+  /* Scene opacity and its background tint still fade in gentle-motion mode. */
+  *:not(.scene-sky, .scene-near, .conversation-header, .history-panel, footer),
+  *:before,
+  *:after {
+    transition: none !important;
   }
   .loading-indicator .loading-dot {
     /* Keep a subtle activity cue without spatial motion. */
