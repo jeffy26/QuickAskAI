@@ -1,92 +1,72 @@
-# QuickAskAI
+<p align="center"><img src="src-tauri/icons/icon.png" width="72" alt="QuickAskAI"></p>
 
-一个按快捷键随时呼出的桌面 AI 助手。Tauri 2 + React。Windows 界面使用系统 WebView2，网页聊天和 PDF 导出优先使用本机 Chrome，其次是 Edge。安装包自带 Node.js 后台和控制库。
+# QuickAskAI · 快捷键唤起的桌面 AI 助手
 
-聊天和 PDF 导出使用 Chromium 内核的浏览器。检测不到兼容浏览器时，应用会提示先下载安装 Google Chrome。
+[English](README.en.md) · [下载安装](https://github.com/jeffy26/QuickAskAI/releases/latest) · [使用指南](docs/guide.zh-CN.md) · [反馈问题](https://github.com/jeffy26/QuickAskAI/issues) · [MIT](LICENSE)
 
-## 开发
+在编辑器里读代码、在文档里写方案，或刚截了一张图？按 **Ctrl + Alt + Space** 呼出 QuickAskAI，选择 **DeepSeek、千问（Qwen）或豆包（Doubao）**，直接提问或粘贴图片。按 Esc 回到手头的工作，回答完成时再点通知回来。
 
-需要 Node.js 24、Rust stable（MSVC 工具链）、Windows C++ Build Tools 和 Windows SDK，以及 WebView2。使用系统 Edge/Chrome 进行网站交互。
+QuickAskAI is a hotkey-driven desktop AI assistant for Windows, macOS and Linux. Chat with DeepSeek, Qwen and Doubao using your web accounts, with streaming replies, image input and local history. No API key required.
 
-```powershell
+![QuickAskAI 桌面聊天窗口，使用青山壁纸展示 DeepSeek 图文排版示例](docs/images/chat.png)
+
+*界面截图使用离线示例数据。实际回复和可用功能取决于所选平台与账号。*
+
+## 下载与首次使用
+
+从 [GitHub Releases](https://github.com/jeffy26/QuickAskAI/releases) 选择系统对应的安装文件。首次安装无需下载签名文件或更新清单。
+
+| 系统 | 选择文件 | 使用方式 |
+| --- | --- | --- |
+| Windows x64 | `windows-x86_64-setup.exe` | 运行安装程序 |
+| macOS · Apple Silicon | `darwin-aarch64.dmg` | 将应用拖入“应用程序” |
+| macOS · Intel | `darwin-x86_64.dmg` | 将应用拖入“应用程序” |
+| Linux x64 | `linux-x86_64.AppImage` | 赋予可执行权限后运行 |
+
+1. 安装 Chrome、Edge 或受支持的 Chromium 浏览器。安装包已包含 Node.js 辅助进程，无需单独安装开发环境。
+2. 打开 QuickAskAI，选择平台，点击右下角的“登录”。在独立浏览器窗口完成该平台的网页登录。
+3. 输入问题，按 **Enter** 发送，**Shift + Enter** 换行，**Ctrl + N** 新建对话。再次按唤起快捷键或按 **Esc** 隐藏窗口。完全退出请用托盘菜单。
+
+Windows 是主要开发平台。macOS 与 Linux 的登录、托盘和全局快捷键仍需更多实机验证。发布包使用 Tauri 更新签名，目前没有 Windows 发布者证书或 Apple 开发者公证，首次打开时系统可能提示或阻止运行。
+
+## 可以做什么
+
+- **随时接着聊**　各平台独立登录，草稿和历史保存在本机。点击最近对话可回到原会话，切换平台时保留输入。
+- **粘贴截图提问**　支持 PNG、JPEG、WebP，最多 4 张，单张不超过 10 MiB。可以只发图片。
+- **边生成边读**　流式显示正文与平台提供的思考内容。支持 Markdown、代码高亮、数学公式和 DeepSeek 引用网页预览。
+- **保存有用的回答**　悬停复制单条消息，或将整个对话导出为 Markdown 或 PDF。默认不导出思考内容。
+- **后台提醒**　提示音和通知可独立开关。Windows 支持自定义浮窗与托盘未读角标，macOS 支持 Dock 角标。
+
+## 让窗口适合你的桌面
+
+跟随系统明暗模式，选择一张内置壁纸、六款动态背景或自己的图片。天气和节日动效由本地规则触发，随时可以关闭。界面支持简体中文、英语、日语、韩语、俄语、法语和西班牙语。
+
+![QuickAskAI 外观设置，浅色深色模式、自定义图片和六款动态主题](docs/images/themes.png)
+
+## 更新
+
+打开 **设置 → 更新 → 检查更新**。有新版本时点击 **安装并重启**。安装前会验证软件包签名与版本，正在生成的对话会阻止安装。仓库为私有时，请先通过 GitHub CLI 登录有访问权限的账号，再选择 **通过 GitHub CLI 检查私有版本**。详见[发布与签名](docs/release.md)。
+
+## 数据与平台边界
+
+QuickAskAI 是独立的第三方客户端，使用本机浏览器与提供商网站交互，无需配置 API Key。**问题和附件会发给你选中的平台**，历史记录、附件副本和独立浏览器登录资料保存在本机。检查更新时会连接 GitHub。请遵守各平台条款与账号限制，网页改版可能影响部分功能。
+
+提交反馈时，请提供系统、应用版本、平台和复现步骤。请先移除账号信息、私密对话、Cookie 和令牌，不要上传数据库或浏览器资料目录。
+
+## 参与开发
+
+技术栈包括 Tauri 2、Rust、React、TypeScript、SQLite 和 Playwright。准备好 Node.js 24、Rust stable 与 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/) 后运行以下命令。
+
+```sh
+git clone https://github.com/jeffy26/QuickAskAI.git
+cd QuickAskAI
 npm ci
 npm run prepare:engine
 npm run desktop
 ```
 
-Rust 安装后，如果当前终端还找不到 Cargo，请重新打开终端，或将 `%USERPROFILE%\.cargo\bin` 加入当前进程的 PATH。项目的 `.cargo/config.toml` 使用 rsproxy sparse 镜像，下载内容仍由 Cargo 根据校验和检查；其他网络环境可以移除此镜像配置，恢复 crates.io。
+[使用与测试指南](docs/guide.zh-CN.md) · [GitHub Actions 构建](https://github.com/jeffy26/QuickAskAI/actions/workflows/release.yml) · [实现说明](IMPLEMENTATION.md)
 
-## 使用
+## 许可证
 
-- 首次启动按系统界面语言选择中文或英文。在设置的“常规”中可以切换中文、英文、日文、韩文、俄文、法文和西班牙文。
-- 设置改动即时生效并自动保存。在“外观”中可以跟随系统、选择浅色或深色、三张内置壁纸、六款日常动画，或选择一张本地 PNG、JPEG、WebP 图片作为背景。自定义壁纸仅存储在本机。
-- 回复完成且主窗口处于后台时，默认播放提示音并发出回复提醒。在“提醒”中可分别关闭。Windows 使用右下角浮窗和托盘未读角标，点击通知打开对应对话，回到主窗口清除计数。macOS 使用 Dock 未读角标，Linux 需要 notify-send 和 paplay、pw-play 或 aplay。
-
-- 默认 **Ctrl+Alt+Space** 切换弹框显示；隐藏时唤起，显示时再次触发则保存草稿并收起；托盘也可以打开应用。
-- 在供应商菜单选择“千问”“DeepSeek”或“豆包”。需要登录时，点击右下角的“登录”，在独立浏览器窗口完成官网账号登录。登录成功后，右下角显示“已登录”。
-- 输入文字，Enter 发送，Shift+Enter 换行。三个供应商均提供图片粘贴/选择和纯图片提问入口，最多 4 张 PNG/JPEG/WebP，单张不超过 10 MiB；官网账号/模式的图片限制仍然适用。千问和豆包会等待上传完成后再提交，上传失败时保留文字和图片供重试。
-- 新对话自动展开最近对话；进入历史或发送后收起。点击“最近对话”可手动展开，通过鼠标点击进入历史；手动展开的列表发送后自动收起。Ctrl+N 新建，Esc 收起。
-- 默认开启深度思考，默认只展开最新回复的思考内容，发送下一条消息时先收起上一轮思考，仍可手动展开旧内容。设置中的快捷键字段点击后，直接按组合键即可录入。
-- 天气和节日场景由本地规则识别。用中文或英文询问天气，正文给出天气现象时会出现对应的全窗动效。圣诞节、元旦和春节也有专属场景。动效渐入后在当前对话中持续播放，点击左下角“关闭动画”可恢复原背景。窗口收起时暂停，切换对话时清除。系统开启减少动态效果时，动画减速并关闭闪电强光。
-- 用户消息靠右、模型回复靠左；鼠标悬停消息可查看 24 小时时间并复制内容。旧消息未记录时间时显示 `--:--`，纯图片消息可以复制图片。
-- DeepSeek 回复中的引用会根据官网的来源数据解析为带标题的编号链接。点击在 QuickAskAI 的引用窗口中打开网页，右上角关闭。复制和导出会保留链接。旧回复在官网历史同步返回来源数据后可以更新引用。
-- 豆包的深度思考开关对应官网“专家 / 快速”模式，支持独立登录、流式回复/思考、停止生成和原会话续聊；首次接入仅做本地回放验证，实际账号登录和发送需手动验证。
-- 豆包登录会显示独立浏览器窗口，已有登录弹框直接复用，可扫码或切换账号；确认登录后自动转入后台，无需清理登录缓存。
-- 隐藏不足 3 小时恢复现场，超过则进入新对话入口；设置中可修改。
-- 对话顶部提供 Markdown/PDF 导出。默认不包含思考过程；Markdown 附件与文档保存在相邻资源目录中。
-- 点击窗口外保持显示；按 **Esc** 或顶部右上角 **X** 收起到托盘，生成继续进行。新对话和瀑布流状态都在窗口顶部提供 X，可拖动顶部的标题、图标或空白区域移动窗口；操作按钮不触发拖动。完全退出请使用托盘菜单。
-- 首次提问时按需连接后台浏览器，连接完成后恢复弹框焦点；过程中主动收起后不会自动重新打开。
-
-支持 DeepSeek、千问与豆包，每家使用独立登录资料和连接状态，只列出 QuickAskAI 创建的聊天。切换供应商会保存草稿并进入新对话；选择历史会自动切回对应供应商。官网会话 ID 保留在本地，续聊只提交新增消息。账号权限、额度和可用功能仍由供应商决定。
-
-## 构建与验证
-
-```powershell
-npm test
-npm run build
-npm run package
-npm run test:regressions   # 本地模拟桌面 IPC，验证布局、快捷键录入和流式滚动，不访问官网
-node scripts/test-message-interactions.mjs # 无窗口验证消息布局、时间/复制、引用链接和思考折叠，剪贴板调用为模拟
-node scripts/test-qianwen-images.mjs # 无窗口本地图片回放，不访问供应商
-node scripts/test-doubao.mjs # 无窗口本地豆包适配回放，不访问供应商
-node scripts/test-send-button.mjs # 无窗口验证控件状态、遮挡和无动画帧时的发送保护
-node scripts/test-provider-modes.mjs # 无窗口验证豆包/千问模式切换及禁用选项，不访问供应商
-node scripts/test-rich-composer.mjs # 无窗口验证富文本占位、纯图片和附件保留，不访问供应商
-node scripts/test-upload-latency.mjs # 无窗口验证后台上传菜单无动画帧时不卡住、完成检查无重复等待
-node scripts/test-loading-animation.mjs # 无窗口逐帧验证等待动效、固定占位和减少动态效果模式
-node scripts/test-doubao-login.mjs # 无窗口本地登录弹框/窗口保留回归，不访问供应商
-```
-
-安装包输出到 `src-tauri/target/release/bundle/nsis/`。包含 Node 辅助运行时和 Playwright 控制库，不包含 Chrome/Chromium。缺少 WebView2 的系统会由 Tauri 安装器处理 WebView2 运行环境；它与网页自动化使用的 Chrome/Edge 是两个不同组件。
-
-可选诊断：
-
-```powershell
-npm run probe             # 本地静态页面验证系统浏览器和 CDP，不访问供应商
-cargo build --manifest-path src-tauri/Cargo.toml # 构建供本地窗口测试使用的原生辅助入口
-node scripts/test-browser-local.mjs # 验证 Windows 普通浏览器后台隐藏及资料持久化
-node scripts/test-browser-login.mjs # 本地验证启动器退出、登录地址和遗留窗口复用
-node scripts/test-qianwen-replay.mjs # 本地回放千问响应，验证完整适配器/CDP链路
-node scripts/test-qianwen-switch.mjs # 本地验证新建/历史切换续聊及输入框重置
-npm run dev               # 浏览器中的离线 UI 预览
-npm run test:ui           # 自动启动预览服务，验证离线交互和长列表
-
-```
-
-DeepSeek 在线诊断脚本默认停用，须主动设置 `QUICKASK_ALLOW_DEEPSEEK_LIVE=1` 才能运行。千问原生验收脚本同样要求显式设置 `QUICKASK_ALLOW_QIANWEN_LIVE=1`，且通过提交标记防止重复发送；不属于默认测试。浏览器预览清楚标注为离线，不会生成模拟 AI 答案。
-
-## 数据与兼容性
-
-Windows 数据默认位于 `%LOCALAPPDATA%\ai.quickask.desktop\`，包括 SQLite 数据库、附件和各供应商的浏览器登录资料。Edge 继续使用原有的 `browser-profile`，Chrome 使用独立的 `browser-profile-chrome`，切换到 Chrome 后可能需要重新登录。不要将这些资料加入仓库或分享。账号凭证不会传给前端。PDF 在本机导出，聊天仍会发送给所选供应商官网。
-
-启动时会校验本地 SQLite 数据库；发现损坏时先将主文件及 WAL 等文件备份到数据目录的 `recovery/<id>/original`，再恢复可读对话。界面会提示恢复条数和备份位置；无法读取的历史仍保留在原文件备份中。`quickaskai.last-good.db` 是包含已提交 WAL 数据的最近有效快照。启动异常记录在 `startup.log`；无法完成初始化时会显示错误提示。
-
-网页适配不是官方 API，官网修改 DOM、协议或验证流程可能需要更新适配器。浏览器网络响应读取失败时，会核对官网本轮问题并同步已完成的回复；无法核对会话、问题或完成状态时，保留本地内容并报告错误，不自动重发。Windows 使用普通浏览器进程与本机 CDP 连接，后台窗口通过系统接口隐藏；登录后继续复用同一进程。没有注入 UA、设备信息或指纹覆盖脚本，也不代表无法被网站识别。macOS/Linux 暂保留无头浏览器方案，尚未验收。
-
-检测到禁言、访问限制或 HTTP 401/403/429 后，应用持久化暂停状态、取消该供应商的排队消息，不自动重发。先在官网确认恢复，再点击右下角的“重新检查”。已知账号限制期间请暂停该供应商。
-
-## 实现参考与依赖
-
-技术路径参考 DeepSeekWeb2API 的项目说明以及 Playwright/CDP 文档；未直接复制未明确授权的项目源码。界面主要使用 Radix、CSS 过渡动画、React Virtuoso，Markdown/公式使用 React Markdown、KaTeX，数据库使用 SQLite。打包保留所分发依赖的许可证文件。
-
-详细功能、验证结果和待验证项见 [IMPLEMENTATION.md](IMPLEMENTATION.md)。
+项目代码采用 [MIT License](LICENSE)。[第三方品牌标识](src/assets/providers/README.md) 归各自权利人所有，随包依赖保留各自的许可证。
