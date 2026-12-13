@@ -1,0 +1,1 @@
+{ "app": { "macOSPrivateApi": true }, "bundle": { "targets": ["app", "dmg"], "macOS": { "minimumSystemVersion": "13.5", "signingIdentity": "-" } } }

@@ -1,6 +1,6 @@
 [package]
 name = "quickaskai"
-version = "0.1.38"
+version = "0.1.39"
 edition = "2021"
 
 [build-dependencies]
@@ -18,8 +18,10 @@ rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 tokio = { version = "1", features = ["macros", "process", "io-util", "sync", "time"] }
 uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
+tauri-plugin-updater = "2.14.1"
 
 [target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
 windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_Globalization", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]

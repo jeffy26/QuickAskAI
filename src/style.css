@@ -1475,3 +1475,22 @@ body {
 .delivery-status.uncertain {
   color: #b97828;
 }
+
+.updates .setting-row strong { font-size: 14px; }
+.updates .setting-row span { color: var(--muted); font-size: 11px; font-weight: 400; }
+.updates button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--accent);
+  color: var(--surface);
+}
+.updates p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: 11px; }
+.update-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 14px; }
+.update-links button { color: var(--accent); background: transparent; padding: 6px 0; }
+.update-links button:hover { text-decoration: underline; }
+.settings-tabs button { min-width: 0; overflow-wrap: anywhere; }

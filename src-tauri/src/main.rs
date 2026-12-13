@@ -9,6 +9,7 @@ mod reply_alert;
 mod startup_log;
 mod storage;
 mod stream_events;
+mod updates;
 mod window_activation;
 #[cfg(windows)]
 mod windows_notice;
@@ -752,6 +753,8 @@ fn main() {
         external_link::open_external_url,
         reference_preview::open_reference_preview,
         reference_preview::close_reference_preview,
+        updates::check_update,
+        updates::install_update,
         storage_notice,
         load_settings,
         list_conversations,
@@ -772,6 +775,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Pending::default())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {

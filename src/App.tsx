@@ -54,6 +54,7 @@ import { LoadingIndicator } from "./LoadingIndicator";
 import { SceneLayer, useReplyScene } from "./SceneLayer";
 import { LanguageContext, languages, localDetail, translate } from "./i18n";
 import { ThemePicker } from "./ThemePicker";
+import { Updates } from "./Updates";
 import { usePreferences } from "./usePreferences";
 import { Background, useWallpaper } from "./Background";
 const id = () => crypto.randomUUID();
@@ -1123,6 +1124,7 @@ export default function App() {
           </footer>
           {settingsOpen && (
             <SettingsPanel
+              busy={actionBusy}
               value={settings}
               onClose={() => setSettingsOpen(false)}
               onChange={(patch) => {
@@ -1187,6 +1189,7 @@ export default function App() {
   );
 }
 function SettingsPanel({
+  busy,
   value: draft,
   onChange,
   onClose,
@@ -1195,13 +1198,14 @@ function SettingsPanel({
   setError,
 }: {
   value: Settings;
+  busy: boolean;
   onChange: (patch: Partial<Settings>) => void;
   onClose: () => void;
   wallpaper: ReturnType<typeof useWallpaper>;
   error: string;
   setError: (text: string) => void;
 }) {
-  const [tab, setTab] = useState<"常规" | "外观" | "提醒">("常规");
+  const [tab, setTab] = useState<"常规" | "外观" | "提醒" | "更新">("常规");
   const t = (key: string) => translate(draft.language, key);
   const [hours, setHours] = useState(String(draft.timeoutHours));
   const set = <K extends keyof Settings>(key: K, v: Settings[K]) =>
@@ -1233,7 +1237,7 @@ function SettingsPanel({
             </button>
           </header>
           <nav className="settings-tabs" aria-label={t("偏好设置")}>
-            {(["常规", "外观", "提醒"] as const).map((name) => (
+            {(["常规", "外观", "提醒", "更新"] as const).map((name) => (
               <button
                 key={name}
                 aria-pressed={tab === name}
@@ -1244,6 +1248,7 @@ function SettingsPanel({
             ))}
           </nav>
           <div className="dialog-body" key={tab}>
+            {tab === "更新" && <Updates busy={busy} />}
             {tab === "常规" && (
               <>
                 <div className="setting-row">

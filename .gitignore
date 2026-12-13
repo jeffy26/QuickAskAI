@@ -15,3 +15,11 @@ browser-profile*/
 *.db-shm
 *.sqlite*
 *.tsbuildinfo
+
+.idea/
+*.key
+*.pem
+*.p12
+.DS_Store
+.cargo/config.toml
+release-assets/

@@ -1358,5 +1358,125 @@
     "ru": "Счётчик непрочитанных",
     "fr": "Pastille de messages",
     "es": "Contador de no leídos"
+  },
+  "更新": {
+    "en": "Updates",
+    "ja": "更新",
+    "ko": "업데이트",
+    "ru": "Обновления",
+    "fr": "Mises à jour",
+    "es": "Actualizaciones"
+  },
+  "检查更新": {
+    "en": "Check for updates",
+    "ja": "更新を確認",
+    "ko": "업데이트 확인",
+    "ru": "Проверить обновления",
+    "fr": "Rechercher des mises à jour",
+    "es": "Buscar actualizaciones"
+  },
+  "已是最新版本": {
+    "en": "You're up to date",
+    "ja": "最新バージョンです",
+    "ko": "최신 버전입니다",
+    "ru": "Установлена последняя версия",
+    "fr": "Votre version est à jour",
+    "es": "Ya tienes la última versión"
+  },
+  "发现新版本": {
+    "en": "Update available",
+    "ja": "新しいバージョン",
+    "ko": "새 버전",
+    "ru": "Доступно обновление",
+    "fr": "Mise à jour disponible",
+    "es": "Actualización disponible"
+  },
+  "安装并重启": {
+    "en": "Install and restart",
+    "ja": "インストールして再起動",
+    "ko": "설치 후 재시작",
+    "ru": "Установить и перезапустить",
+    "fr": "Installer et redémarrer",
+    "es": "Instalar y reiniciar"
+  },
+  "正在检查更新": {
+    "en": "Checking for updates",
+    "ja": "確認中",
+    "ko": "업데이트 확인 중",
+    "ru": "Проверка обновлений",
+    "fr": "Recherche en cours",
+    "es": "Buscando actualizaciones"
+  },
+  "正在下载并验证签名": {
+    "en": "Downloading and verifying signature",
+    "ja": "ダウンロードと署名の検証中",
+    "ko": "다운로드 및 서명 확인 중",
+    "ru": "Загрузка и проверка подписи",
+    "fr": "Téléchargement et vérification de la signature",
+    "es": "Descargando y verificando la firma"
+  },
+  "通过 GitHub CLI 检查私有版本": {
+    "en": "Check private releases via GitHub CLI",
+    "ja": "GitHub CLI で非公開版を確認",
+    "ko": "GitHub CLI로 비공개 버전 확인",
+    "ru": "Проверить закрытые релизы через GitHub CLI",
+    "fr": "Versions privées via GitHub CLI",
+    "es": "Buscar versiones privadas con GitHub CLI"
+  },
+  "请先登录 GitHub CLI，并确认有权访问该仓库且已有正式版本。": {
+    "en": "Sign in to GitHub CLI and check that you have access and a stable release exists.",
+    "ja": "GitHub CLI のログイン、アクセス権と正式版の有無を確認してください。",
+    "ko": "GitHub CLI 로그인, 접근 권한 및 정식 버전 유무를 확인하세요.",
+    "ru": "Проверьте вход в GitHub CLI, права доступа и наличие релиза.",
+    "fr": "Vérifiez la connexion à GitHub CLI, vos droits et la disponibilité d’une version stable.",
+    "es": "Comprueba la sesión de GitHub CLI, tus permisos y si existe una versión estable."
+  },
+  "请等待当前任务完成后再更新。": {
+    "en": "Wait for the current task to finish before updating.",
+    "ja": "処理完了後に更新してください。",
+    "ko": "현재 작업이 끝나면 업데이트하세요.",
+    "ru": "Дождитесь завершения задачи.",
+    "fr": "Attendez la fin de la tâche en cours.",
+    "es": "Espera a que termine la tarea actual."
+  },
+  "未能获取公开版本，请检查网络。私有仓库请使用 GitHub CLI。": {
+    "en": "Public release unavailable. Check your connection or use GitHub CLI for private releases.",
+    "ja": "公開版を取得できません。接続を確認するか、非公開版には GitHub CLI を使用してください。",
+    "ko": "공개 버전을 가져올 수 없습니다. 연결을 확인하거나 비공개 버전은 GitHub CLI를 사용하세요.",
+    "ru": "Проверьте сеть. Для закрытых релизов используйте GitHub CLI.",
+    "fr": "Version publique indisponible. Vérifiez le réseau ou utilisez GitHub CLI pour les versions privées.",
+    "es": "Revisa la conexión o usa GitHub CLI para versiones privadas."
+  },
+  "更新清单无效或与当前平台不匹配。": {
+    "en": "Invalid or incompatible update manifest.",
+    "ja": "更新情報が無効または非対応です。",
+    "ko": "지원되지 않거나 잘못된 업데이트 정보입니다.",
+    "ru": "Ошибочный или несовместимый манифест.",
+    "fr": "Manifeste invalide ou incompatible.",
+    "es": "Manifiesto de actualización no válido o incompatible."
+  },
+  "请使用正式安装包进行更新。": {
+    "en": "Update using a release installer.",
+    "ja": "正式版のインストーラーを使ってください。",
+    "ko": "정식 설치 파일로 업데이트하세요.",
+    "ru": "Используйте установщик релиза.",
+    "fr": "Utilisez le programme d’installation officiel.",
+    "es": "Usa el instalador oficial."
+  },
+  "下载或签名验证失败，已取消安装。": {
+    "en": "Download or signature verification failed. Installation cancelled.",
+    "ja": "ダウンロードまたは署名検証に失敗しました。インストールを中止しました。",
+    "ko": "다운로드 또는 서명 확인 실패로 설치가 취소되었습니다.",
+    "ru": "Ошибка загрузки или проверки подписи. Установка отменена.",
+    "fr": "Échec du téléchargement ou de la vérification. Installation annulée.",
+    "es": "Error al descargar o verificar la firma. Instalación cancelada."
+  },
+  "安装失败，请从 GitHub 下载新版本。": {
+    "en": "Installation failed. Download the new version from GitHub.",
+    "ja": "インストールに失敗しました。GitHub から入手してください。",
+    "ko": "설치 실패. GitHub에서 새 버전을 받으세요.",
+    "ru": "Ошибка установки. Скачайте версию с GitHub.",
+    "fr": "Échec de l’installation. Téléchargez la version sur GitHub.",
+    "es": "No se pudo instalar. Descarga la versión desde GitHub."
   }
 }

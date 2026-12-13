@@ -1,7 +1,8 @@
 {
   "name": "quickaskai",
-  "version": "0.1.38",
+  "version": "0.1.39",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
