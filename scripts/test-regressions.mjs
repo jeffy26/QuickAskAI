@@ -1239,6 +1239,24 @@ try {
   assert.equal(await scene.count(), 0);
   await page.evaluate(() => window.fixture.stream("明天成都有小雨。", 2));
   await page.locator('[data-scene="rain"][data-ready]').waitFor();
+  const bars = page.locator(".conversation-header, .history-panel, footer");
+  const assertTransparentBars = async () => {
+    const styles = await bars.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const css = getComputedStyle(node);
+        return [
+          css.backgroundColor,
+          css.backgroundImage,
+          getComputedStyle(node, "::before").backgroundImage,
+          node.matches("header") ? css.borderBottomWidth : css.borderTopWidth,
+        ];
+      }),
+    );
+    assert.equal(styles.length, 3);
+    for (const style of styles)
+      assert.deepEqual(style, ["rgba(0, 0, 0, 0)", "none", "none", "1px"]);
+  };
+  await assertTransparentBars();
   await page.waitForFunction(
     () => {
       const opacity = Number(

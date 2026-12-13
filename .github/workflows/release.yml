@@ -82,5 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --generate-notes --title "QuickAskAI $GITHUB_REF_NAME"
+          notes="docs/releases/${GITHUB_REF_NAME#v}.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft "${args[@]}" --title "QuickAskAI $GITHUB_REF_NAME"
           gh release edit "$GITHUB_REF_NAME" --draft=false

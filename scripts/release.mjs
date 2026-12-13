@@ -1,6 +1,7 @@
 // Run from the repository root. Each runner uses a native Node sidecar.
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -112,9 +113,12 @@ if (operation === "check") {
     verifyPackage(join(out, file), signature);
     platforms[id] = { url: base + file, signature };
   }
+  const notesFile = "docs/releases/" + version + ".md";
   const manifest = {
     version,
-    notes: "QuickAskAI " + tag + " · GitHub Releases",
+    notes: existsSync(notesFile)
+      ? read(notesFile).trim()
+      : "QuickAskAI " + tag + " · GitHub Releases",
     pub_date: new Date().toISOString(),
     platforms,
   };

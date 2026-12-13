@@ -340,13 +340,6 @@ textarea::placeholder {
   padding: 15px 11px 10px;
   position: relative;
 }
-.history-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: linear-gradient(var(--raised), var(--surface));
-}
 .section-label {
   display: flex;
   align-items: center;
@@ -1309,8 +1302,8 @@ footer {
     animation: none !important;
     scroll-behavior: auto !important;
   }
-  /* Scene opacity and its background tint still fade in gentle-motion mode. */
-  *:not(.scene-sky, .scene-near, .conversation-header, .history-panel, footer),
+  /* Keep the scene fade in gentle-motion mode. */
+  *:not(.scene-sky, .scene-near),
   *:before,
   *:after {
     transition: none !important;

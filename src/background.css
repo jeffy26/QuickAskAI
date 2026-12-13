@@ -55,10 +55,6 @@
 .shell:has(> .daily-background) textarea::placeholder {
   color: var(--muted);
 }
-.shell:has(> .daily-background)
-  :is(footer, .history-panel, .conversation-header) {
-  background-color: color-mix(in srgb, var(--surface) 46%, transparent);
-}
 .settings-dialog:has(> .daily-background) .settings-tabs,
 .settings-dialog:has(> .daily-background) .shade-picker {
   background: color-mix(in srgb, var(--surface) 54%, transparent);

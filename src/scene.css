@@ -40,14 +40,6 @@
   ) {
   color: var(--muted);
 }
-.shell :is(.conversation-header, .history-panel, footer) {
-  transition: background-color 0.45s ease;
-}
-.shell:has(> .scene-sky[data-ready]):not([data-scene-exit])
-  :is(.conversation-header, .history-panel, footer) {
-  transition-duration: 1.6s;
-  background-color: color-mix(in srgb, var(--surface) 39%, transparent);
-}
 .shell:has(.scene-sky) textarea::placeholder {
   color: var(--muted);
 }
