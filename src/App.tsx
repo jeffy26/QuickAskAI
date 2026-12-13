@@ -32,8 +32,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save } from "@tauri-apps/plugin-dialog";
 import { call, desktop } from "./bridge";
 import {
-  defaults,
-  loadPreferences,
   providerNames,
   providers,
   type Provider,
@@ -56,6 +54,8 @@ import { LoadingIndicator } from "./LoadingIndicator";
 import { SceneLayer, useReplyScene } from "./SceneLayer";
 import { LanguageContext, languages, localDetail, translate } from "./i18n";
 import { ThemePicker } from "./ThemePicker";
+import { usePreferences } from "./usePreferences";
+import { Background, useWallpaper } from "./Background";
 const id = () => crypto.randomUUID();
 const labels: Record<string, string> = {
   draft: "草稿",
@@ -86,7 +86,13 @@ function Brand() {
   );
 }
 export default function App() {
-  const [settings, setSettings] = useState<Settings>(defaults);
+  const {
+    settings,
+    change,
+    error: preferenceError,
+    setError: setPreferenceError,
+  } = usePreferences();
+  const wallpaper = useWallpaper();
   const t = (key: string) => translate(settings.language, key);
   const [history, setHistory] = useState<Conversation[]>([]);
   const [cache, setCache] = useState<Record<string, Conversation>>({});
@@ -160,6 +166,7 @@ export default function App() {
   const [wakeCount, setWakeCount] = useState(0);
   const current = selected ? cache[selected] : undefined;
   const {
+    hidden,
     playing,
     leaving,
     beginTurn,
@@ -167,7 +174,7 @@ export default function App() {
     dismissScene,
     pauseScene,
     resumeScene,
-  } = useReplyScene(current?.messages.at(-1), settings.background);
+  } = useReplyScene(current?.messages.at(-1));
   const expanded = !!current && current.messages.length > 0;
   useEffect(() => {
     if (!desktop || provider === "deepseek" || working || busy(current?.status))
@@ -234,9 +241,6 @@ export default function App() {
     setHistory(await call<Conversation[]>("list_conversations", { offset: 0 }));
   }, []);
   useEffect(() => {
-    call<Settings>("load_settings")
-      .then((value) => setSettings(loadPreferences(value)))
-      .catch((e) => showNotice(String(e)));
     refresh().catch((e) => showNotice(String(e)));
     if (desktop)
       call<string | null>("storage_notice")
@@ -447,12 +451,21 @@ export default function App() {
           if (["completed", "error", "interrupted"].includes(e.kind)) refresh();
         }
       }),
-      listen<{ reset: boolean }>("app-shown", async ({ payload }) => {
-        setWakeCount((value) => value + 1);
-        if (payload.reset) await newChat();
-        resumeScene();
-        input.current?.focus({ preventScroll: true });
-      }),
+      listen<{ reset: boolean; conversationId?: string }>(
+        "app-shown",
+        async ({ payload }) => {
+          setWakeCount((value) => value + 1);
+          if (payload.conversationId) {
+            setSettingsOpen(false);
+            setExportOpen(false);
+            await choose(payload.conversationId).catch((e) =>
+              showNotice(String(e)),
+            );
+          } else if (payload.reset) await newChat();
+          resumeScene();
+          input.current?.focus({ preventScroll: true });
+        },
+      ),
       listen("request-hide", () => hidePanel()),
       listen("open-settings", () => setSettingsOpen(true)),
       getCurrentWindow().onFocusChanged(async (e) => {
@@ -474,7 +487,7 @@ export default function App() {
       disposed = true;
       pending.forEach((p) => p.then((fn) => fn()));
     };
-  }, [persistDraft, newChat, refresh, hidePanel, resumeScene]);
+  }, [persistDraft, newChat, refresh, hidePanel, resumeScene, choose]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.isComposing || settingsOpen || exportOpen || menuOpen) return;
@@ -719,6 +732,12 @@ export default function App() {
           ref={shell}
           data-scene-exit={leaving || undefined}
         >
+          {!hidden && !playing && (
+            <Background
+              background={settings.background}
+              custom={wallpaper.url}
+            />
+          )}
           {playing && <SceneLayer key={playing.requestId} scene={playing} />}
           {!desktop && (
             <div className="preview-banner">
@@ -1046,16 +1065,7 @@ export default function App() {
                 type="button"
                 className="scene-close"
                 disabled={leaving}
-                onClick={async () => {
-                  if (settings.background === "static") return dismissScene();
-                  const value: Settings = { ...settings, background: "static" };
-                  try {
-                    await call("save_settings", { value });
-                    setSettings(value);
-                  } catch (error) {
-                    showNotice(String(error));
-                  }
-                }}
+                onClick={dismissScene}
               >
                 <CircleX size={13} aria-hidden="true" />
                 {t("关闭动画")}
@@ -1115,20 +1125,13 @@ export default function App() {
             <SettingsPanel
               value={settings}
               onClose={() => setSettingsOpen(false)}
-              onSave={async (value) => {
-                try {
-                  await call("save_settings", { value });
-                  setSettings(value);
-                  setSettingsOpen(false);
-                  showNotice(
-                    translate(value.language, "设置已保存"),
-                    "success",
-                  );
-                } catch (e) {
-                  throw e;
-                }
+              onChange={(patch) => {
+                if (patch.background !== undefined) clearScene();
+                change(patch);
               }}
-              working={actionBusy}
+              wallpaper={wallpaper}
+              error={preferenceError}
+              setError={setPreferenceError}
             />
           )}
           {exportOpen && (
@@ -1184,22 +1187,25 @@ export default function App() {
   );
 }
 function SettingsPanel({
-  value,
-  onSave,
+  value: draft,
+  onChange,
   onClose,
-  working,
+  wallpaper,
+  error,
+  setError,
 }: {
   value: Settings;
-  onSave: (s: Settings) => Promise<void>;
+  onChange: (patch: Partial<Settings>) => void;
   onClose: () => void;
-  working: boolean;
+  wallpaper: ReturnType<typeof useWallpaper>;
+  error: string;
+  setError: (text: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
   const [tab, setTab] = useState<"常规" | "外观" | "提醒">("常规");
   const t = (key: string) => translate(draft.language, key);
-  const [error, setError] = useState("");
+  const [hours, setHours] = useState(String(draft.timeoutHours));
   const set = <K extends keyof Settings>(key: K, v: Settings[K]) =>
-    setDraft((s) => ({ ...s, [key]: v }));
+    onChange({ [key]: v });
   return (
     <div
       className="overlay"
@@ -1215,6 +1221,7 @@ function SettingsPanel({
     >
       <LanguageContext.Provider value={draft.language}>
         <div className="dialog settings-dialog">
+          <Background background={draft.background} custom={wallpaper.url} />
           <header>
             <h2>{t("偏好设置")}</h2>
             <button
@@ -1298,10 +1305,14 @@ function SettingsPanel({
                         min="0.1"
                         max="168"
                         step="0.5"
-                        value={draft.timeoutHours}
-                        onChange={(e) =>
-                          set("timeoutHours", Number(e.target.value))
-                        }
+                        value={hours}
+                        onChange={(e) => {
+                          setHours(e.target.value);
+                          const next = e.target.valueAsNumber;
+                          if (next >= 0.1 && next <= 168)
+                            set("timeoutHours", next);
+                        }}
+                        onBlur={() => setHours(String(draft.timeoutHours))}
                       />{" "}
                       {t("小时")}
                     </span>
@@ -1329,7 +1340,12 @@ function SettingsPanel({
               </>
             )}
             {tab === "外观" && (
-              <ThemePicker value={draft} onChange={setDraft} />
+              <ThemePicker
+                value={draft}
+                onChange={onChange}
+                wallpaper={wallpaper}
+                onError={setError}
+              />
             )}
             {tab === "提醒" && (
               <>
@@ -1337,7 +1353,7 @@ function SettingsPanel({
                 <p>{t("窗口不在前台时，AI 回复完成后提醒")}</p>
                 {(["sound", "notifications"] as const).map((key) => (
                   <label className="setting-row" key={key}>
-                    {t(key === "sound" ? "提示音" : "系统通知")}
+                    {t(key === "sound" ? "提示音" : "回复通知")}
                     <input
                       type="checkbox"
                       role="switch"
@@ -1354,28 +1370,6 @@ function SettingsPanel({
               {localDetail(error, draft.language)}
             </p>
           )}
-          <div className="dialog-actions">
-            <button
-              className="primary"
-              disabled={
-                working ||
-                !draft.hotkey ||
-                !draft.newHotkey ||
-                !Number.isFinite(draft.timeoutHours) ||
-                draft.timeoutHours <= 0
-              }
-              onClick={async () => {
-                setError("");
-                try {
-                  await onSave(draft);
-                } catch (e) {
-                  setError(String(e));
-                }
-              }}
-            >
-              {t("保存设置")}
-            </button>
-          </div>
         </div>
       </LanguageContext.Provider>
     </div>

@@ -99,8 +99,9 @@ try {
     await settings.getByText("本机浏览器", { exact: true }).count(),
     0,
   );
-  assert.ok(
-    await settings.getByRole("button", { name: "保存设置" }).isVisible(),
+  assert.equal(
+    await settings.getByRole("button", { name: "保存设置" }).count(),
+    0,
   );
   await page.screenshot({ path: ".artifacts/launcher-settings.png" });
   await page.getByRole("dialog").getByRole("button").first().click();
@@ -160,8 +161,9 @@ try {
     await preferences.locator("footer .icon-button").click();
     await preferences.locator("#language").waitFor();
   };
-  const savePreferences = async () => {
-    await preferences.locator(".settings-dialog .primary").click();
+  const closePreferences = async () => {
+    assert.ok(await preferences.locator(".settings-dialog").isVisible());
+    await preferences.locator(".settings-dialog header button").click();
     await preferences
       .locator(".settings-dialog")
       .waitFor({ state: "detached" });
@@ -175,17 +177,18 @@ try {
     await preferences.locator(".shade-picker [aria-pressed=true]").innerText(),
     "System",
   );
-  assert.equal(await preferences.locator(".theme-grid button").count(), 13);
+  assert.equal(await preferences.locator(".ambient button").count(), 6);
+  assert.equal(await preferences.locator(".stills button").count(), 4);
   await tabs.nth(2).click();
   assert.ok(
     (await switches.first().isChecked()) && (await switches.last().isChecked()),
   );
   await switches.first().uncheck();
-  await savePreferences();
+  await closePreferences();
   for (const code of ["zh", "ja", "ko", "ru", "fr", "es", "en"]) {
     await openPreferences();
     await preferences.locator("#language").selectOption(code);
-    await savePreferences();
+    await closePreferences();
     await preferences.reload();
     await preferences.waitForFunction(
       (code) => document.documentElement.lang === code,
@@ -217,14 +220,37 @@ try {
   await switches.last().uncheck();
   await tabs.nth(1).click();
   await preferences.getByRole("button", { name: "Dark", exact: true }).click();
-  await preferences.getByRole("button", { name: "Snowfall" }).click();
-  await savePreferences();
+  await preferences.getByRole("button", { name: "Aurora" }).click();
+  await preferences
+    .locator('.settings-dialog [data-wallpaper="aurora"] canvas')
+    .waitFor();
+  await closePreferences();
   await preferences.reload();
   await preferences
-    .locator('[data-theme="dark"] [data-scene="snow"][data-ready]')
+    .locator('[data-theme="dark"] [data-wallpaper="aurora"]')
     .waitFor();
-  await preferences.getByRole("button", { name: "Stop animation" }).click();
-  await preferences.locator(".scene-sky").waitFor({ state: "detached" });
+  await openPreferences();
+  await tabs.nth(1).click();
+  await preferences.locator('[data-choice="tide"]').click();
+  assert.equal(
+    await preferences.locator('[data-wallpaper="tide"] img').count(),
+    2,
+  );
+  const upload = preferences.locator(".settings-dialog input[type=file]");
+  await upload.setInputFiles("src/assets/wallpapers/ridge.webp");
+  await preferences
+    .locator('.settings-dialog [data-wallpaper="custom"] img')
+    .waitFor();
+  await closePreferences();
+  await preferences.reload();
+  await preferences.locator('[data-wallpaper="custom"] img').waitFor();
+  await openPreferences();
+  await tabs.nth(1).click();
+  await preferences.getByRole("button", { name: "Remove background" }).click();
+  await preferences
+    .locator('[data-wallpaper="custom"]')
+    .waitFor({ state: "detached" });
+  await closePreferences();
   await preferences.reload();
   await openPreferences();
   await tabs.nth(1).click();

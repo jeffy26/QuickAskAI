@@ -31,6 +31,11 @@ it("keeps old settings and supplies independent background alert defaults", () =
     notifications: true,
     sound: true,
   });
+  expect(
+    loadPreferences({ background: "snow" } as unknown as Parameters<
+      typeof loadPreferences
+    >[0]).background,
+  ).toBe("static");
 });
 
 it("ships nonempty UI text in every selectable language and keeps placeholders", () => {

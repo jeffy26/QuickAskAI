@@ -1,0 +1,122 @@
+.settings-dialog {
+  position: relative;
+  isolation: isolate;
+}
+.daily-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  animation: wallpaper-in 0.42s ease-out both;
+}
+.daily-background :is(canvas, img) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.daily-background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 77% 71% at 46% 44%,
+    color-mix(in srgb, var(--surface) 87%, transparent),
+    color-mix(in srgb, var(--surface) 58%, transparent) 78%,
+    color-mix(in srgb, var(--surface) 40%, transparent)
+  );
+}
+.daily-background[data-wallpaper="custom"]::after {
+  background: color-mix(in srgb, var(--surface) 73%, transparent);
+}
+@keyframes wallpaper-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.shell:has(> .daily-background),
+.settings-dialog:has(> .daily-background) {
+  --muted: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  --line: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.shell:has(> .daily-background)
+  :is(
+    .conversation-title,
+    .context-label,
+    .history-provider,
+    .history-row time,
+    .enter-label
+  ),
+.shell:has(> .daily-background) textarea::placeholder {
+  color: var(--muted);
+}
+.shell:has(> .daily-background)
+  :is(footer, .history-panel, .conversation-header) {
+  background-color: color-mix(in srgb, var(--surface) 46%, transparent);
+}
+.settings-dialog:has(> .daily-background) .settings-tabs,
+.settings-dialog:has(> .daily-background) .shade-picker {
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+.settings-dialog .theme-grid {
+  margin-top: 9px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-dialog .ambient {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.theme-grid button {
+  background-color: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+.settings-dialog .theme-sample {
+  height: 49px;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  padding: 0;
+  justify-content: center;
+}
+.theme-sample :is(canvas, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.settings-dialog .theme-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  box-shadow: 0 0 0 1px #ffffffad;
+  stroke-width: 2.5;
+}
+.theme-grid .upload-theme {
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+}
+.upload-theme .theme-sample {
+  color: var(--accent);
+}
+.wallpaper-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 5px;
+}
+.wallpaper-tools button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 10px;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.wallpaper-tools button:hover {
+  background: var(--hover);
+}

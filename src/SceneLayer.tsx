@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Message, Settings } from "./types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Message } from "./types";
 import { matchScene, sceneIntent, type Scene } from "./sceneIntent";
 import { paintScene } from "./scenePainter";
 import { particleArt, particleKind, particleMotion } from "./sceneParticles";
@@ -9,17 +9,7 @@ import "./scene.css";
 const exitMs = 480;
 type Playing = Scene & { requestId: string };
 
-export function useReplyScene(
-  latest: Message | undefined,
-  background: Settings["background"],
-) {
-  const themeScene = useMemo(
-    () =>
-      background === "static"
-        ? null
-        : { kind: background, strength: 1, requestId: "theme-" + background },
-    [background],
-  );
+export function useReplyScene(latest: Message | undefined) {
   const pending = useRef<{
     requestId: string;
     intent: ReturnType<typeof sceneIntent>;
@@ -36,12 +26,9 @@ export function useReplyScene(
   }, []);
 
   const beginTurn = (requestId: string, question: string) => {
-    const intent = themeScene ? null : sceneIntent(question);
+    const intent = sceneIntent(question);
     pending.current = intent ? { requestId, intent } : null;
   };
-  useEffect(() => {
-    if (themeScene) clearScene();
-  }, [themeScene, clearScene]);
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.hidden);
@@ -91,7 +78,8 @@ export function useReplyScene(
   }, [leaving]);
 
   return {
-    playing: hidden ? null : (themeScene ?? playing),
+    hidden,
+    playing: hidden ? null : playing,
     leaving,
     dismissScene: () => setLeaving(true),
     beginTurn,

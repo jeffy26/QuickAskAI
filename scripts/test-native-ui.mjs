@@ -44,7 +44,7 @@ try {
   await page.keyboard.press("Control+Alt+Shift+k");
   assert.equal(await recorder.inputValue(), "Ctrl+Alt+Shift+K");
   await page.screenshot({ path: ".artifacts/native-settings-0.1.1.png" });
-  await page.getByRole("button", { name: "保存设置" }).click();
+  await page.getByLabel("关闭设置").click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal((await invoke("load_settings")).hotkey, "Ctrl+Alt+Shift+K");
   await page.locator(".notice").waitFor({ state: "hidden", timeout: 5000 });

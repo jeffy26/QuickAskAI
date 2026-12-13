@@ -1,4 +1,4 @@
-use crate::{preferences, settings, State};
+use crate::{settings, State};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
@@ -44,10 +44,7 @@ pub fn foreground(app: &AppHandle) -> bool {
     }
 }
 
-pub fn deliver(app: &AppHandle, provider: &str, foreground: bool) {
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
+pub fn deliver(app: &AppHandle, provider: &str, conversation_id: &str, foreground: bool) {
     let prefs = settings(&app.state::<State>());
     let (sound, notify) = channels(&prefs, foreground);
     if sound {
@@ -57,42 +54,42 @@ pub fn deliver(app: &AppHandle, provider: &str, foreground: bool) {
     if !notify {
         return;
     }
-    let lang = preferences::language(&prefs);
-    let name = match provider {
-        "doubao" => preferences::text(lang, "豆包"),
-        "qianwen" => preferences::text(lang, "千问"),
-        "deepseek" => "DeepSeek",
-        _ => "QuickAskAI",
-    };
-    let message = format!("{} · {}", name, preferences::text(lang, "回复已完成"));
+    #[cfg(windows)]
+    crate::windows_notice::publish(app, provider, conversation_id, &prefs);
     #[cfg(target_os = "macos")]
-    {
+    if let Some(window) = app.get_webview_window("main") {
         let count = UNREAD.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let _ = window.set_badge_count(Some(count));
     }
-    #[cfg(windows)]
-    if let Ok(hwnd) = window.hwnd() {
-        let id = app.config().identifier.clone();
-        let raw = hwnd.0 as isize;
-        tauri::async_runtime::spawn_blocking(move || windows_notice(raw, &id, &message));
-    }
     #[cfg(target_os = "linux")]
-    tauri::async_runtime::spawn_blocking(move || {
-        let _ = std::process::Command::new("notify-send")
-            .args([
-                "--app-name=QuickAskAI",
-                "--hint=boolean:suppress-sound:true",
-                "QuickAskAI",
-                &message,
-            ])
-            .status();
-    });
+    {
+        let lang = crate::preferences::language(&prefs);
+        let name = match provider {
+            "doubao" => crate::preferences::text(lang, "豆包"),
+            "qianwen" => crate::preferences::text(lang, "千问"),
+            "deepseek" => "DeepSeek",
+            _ => "QuickAskAI",
+        };
+        let message = format!("{} · {}", name, crate::preferences::text(lang, "回复已完成"));
+        tauri::async_runtime::spawn_blocking(move || {
+            let _ = std::process::Command::new("notify-send")
+                .args([
+                    "--app-name=QuickAskAI",
+                    "--hint=boolean:suppress-sound:true",
+                    "QuickAskAI",
+                    &message,
+                ])
+                .status();
+        });
+    }
 }
 
 #[cfg(target_os = "macos")]
 static UNREAD: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 pub fn clear_badge(_app: &AppHandle) {
+    #[cfg(windows)]
+    crate::windows_notice::clear(_app);
     #[cfg(target_os = "macos")]
     if let Some(window) = _app.get_webview_window("main") {
         UNREAD.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -164,92 +161,6 @@ fn play(_app: &AppHandle) {
             }
         }
     }
-}
-
-#[cfg(windows)]
-fn toast(id: &str, message: &str) -> windows::core::Result<()> {
-    use windows::{
-        core::HSTRING,
-        Data::Xml::Dom::XmlDocument,
-        Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED},
-        UI::Notifications::{ToastNotification, ToastNotificationManager},
-    };
-    unsafe {
-        RoInitialize(RO_INIT_MULTITHREADED)?;
-    }
-    let result = (|| {
-        let xml = XmlDocument::new()?;
-        // Only bundled labels are shown. No message text or user input is interpolated.
-        xml.LoadXml(&HSTRING::from(format!(r#"<toast><visual><binding template="ToastGeneric"><text>QuickAskAI</text><text>{message}</text></binding></visual><audio silent="true"/></toast>"#)))?;
-        let notification = ToastNotification::CreateToastNotification(&xml)?;
-        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(id))?.Show(&notification)
-    })();
-    unsafe {
-        RoUninitialize();
-    }
-    result
-}
-
-#[cfg(windows)]
-fn windows_notice(raw: isize, id: &str, message: &str) {
-    use windows::Win32::{
-        Foundation::HWND,
-        UI::{
-            Shell::*,
-            WindowsAndMessaging::{LoadIconW, IDI_INFORMATION},
-        },
-    };
-    let installed = ["APPDATA", "PROGRAMDATA"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .any(|root| {
-            std::path::PathBuf::from(root)
-                .join(r"Microsoft\Windows\Start Menu\Programs\QuickAskAI.lnk")
-                .is_file()
-        });
-    if installed && toast(id, message).is_ok() {
-        return;
-    }
-    // A portable build has no registered Start Menu shortcut. Ask the Windows
-    // notification area to display a silent balloon under a temporary icon.
-    let mut data = NOTIFYICONDATAW {
-        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
-        hWnd: HWND(raw as _),
-        uID: 0x5141,
-        uFlags: NIF_ICON | NIF_INFO,
-        dwInfoFlags: NIIF_INFO | NIIF_NOSOUND,
-        ..Default::default()
-    };
-    for (dest, src) in data.szInfoTitle.iter_mut().zip("QuickAskAI".encode_utf16()) {
-        *dest = src;
-    }
-    for (dest, src) in data.szInfo.iter_mut().zip(message.encode_utf16()) {
-        *dest = src;
-    }
-    unsafe {
-        data.hIcon = LoadIconW(None, IDI_INFORMATION).unwrap_or_default();
-        if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
-            let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
-        }
-    }
-    static LAST_NOTICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let generation = LAST_NOTICE.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-    let window_id = data.uID;
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(12)).await;
-        if LAST_NOTICE.load(std::sync::atomic::Ordering::Relaxed) != generation {
-            return;
-        }
-        let icon = NOTIFYICONDATAW {
-            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: HWND(raw as _),
-            uID: window_id,
-            ..Default::default()
-        };
-        unsafe {
-            let _ = Shell_NotifyIconW(NIM_DELETE, &icon);
-        }
-    });
 }
 
 #[cfg(test)]

@@ -10,6 +10,8 @@ mod startup_log;
 mod storage;
 mod stream_events;
 mod window_activation;
+#[cfg(windows)]
+mod windows_notice;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::{
@@ -82,6 +84,9 @@ fn settings(s: &State) -> Value {
     value
 }
 fn show(app: &tauri::AppHandle) {
+    show_chat(app, None);
+}
+fn show_chat(app: &tauri::AppHandle, conversation_id: Option<&str>) {
     let Some(s) = app.try_state::<State>() else {
         return;
     };
@@ -103,7 +108,7 @@ fn show(app: &tauri::AppHandle) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-        let _ = app.emit("app-shown", json!({"reset":reset,"activation":activation}));
+        let _ = app.emit("app-shown", json!({"reset":reset && conversation_id.is_none(),"activation":activation,"conversationId":conversation_id}));
     }
 }
 fn hide(app: &tauri::AppHandle) {
@@ -303,7 +308,12 @@ fn persist_event(app: &tauri::AppHandle, e: &Value) {
     }
     drop(db);
     if alert {
-        reply_alert::deliver(app, c["provider"].as_str().unwrap_or_default(), foreground);
+        reply_alert::deliver(
+            app,
+            c["provider"].as_str().unwrap_or_default(),
+            id,
+            foreground,
+        );
     }
 }
 async fn rpc(app: &tauri::AppHandle, method: &str, params: Value) -> Result<Value, String> {
@@ -575,22 +585,35 @@ async fn save_settings(app: tauri::AppHandle, mut value: Value) -> Result<(), St
         app.global_shortcut()
             .register(hotkey)
             .map_err(|e| format!("快捷键不可用，已保留原设置：{e}"))?;
-        let _ = app.global_shortcut().unregister(previous);
     }
-    s.db.lock()
-        .unwrap()
-        .execute(
-            "INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)",
-            [value.to_string()],
-        )
-        .map_err(|e| e.to_string())?;
-    app.state::<preferences::TrayLabels>()
-        .update(preferences::language(&value));
-    if value["notifications"] == false {
+    let write =
+        s.db.lock()
+            .unwrap()
+            .execute(
+                "INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)",
+                [value.to_string()],
+            )
+            .map_err(|e| e.to_string());
+    if hotkey != previous {
+        let obsolete = if write.is_ok() { previous } else { hotkey };
+        let _ = app.global_shortcut().unregister(obsolete);
+    }
+    write?;
+    if old["language"] != value["language"] {
+        app.state::<preferences::TrayLabels>()
+            .update(preferences::language(&value));
+    }
+    if old["notifications"] != value["notifications"] && value["notifications"] == false {
         reply_alert::clear_badge(&app);
     }
     if old["memoryMode"] != value["memoryMode"] || old["language"] != value["language"] {
-        rpc(&app, "initialize", value).await?;
+        // A cold worker loads the persisted preferences on first use.
+        let running = s.engine.lock().await.is_some();
+        if running {
+            if let Err(error) = rpc(&app, "initialize", value).await {
+                startup_log::write(&format!("Engine preferences refresh failed: {error}"));
+            }
+        }
     }
     Ok(())
 }
@@ -683,7 +706,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let labels = preferences::TrayLabels([open, preferences, quit]);
     labels.update(preferences::language(&cfg));
     app.manage(labels);
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id("quickaskai")
         .icon(tauri::image::Image::from_bytes(include_bytes!(
             "../icons/icon.png"
         ))?)
@@ -743,6 +766,9 @@ fn main() {
         read_attachment,
         set_hotkey_recording
     ];
+    #[cfg(windows)]
+    let notice_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool =
+        tauri::generate_handler![windows_notice::notice_action];
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_dialog::init())
@@ -791,6 +817,15 @@ fn main() {
             }
         })
         .invoke_handler(move |invoke| {
+            #[cfg(windows)]
+            if invoke
+                .message
+                .webview()
+                .label()
+                .starts_with("reply-notice-")
+            {
+                return notice_handler(invoke);
+            }
             if reference_preview::allows_command(
                 invoke.message.webview().label(),
                 invoke.message.command(),

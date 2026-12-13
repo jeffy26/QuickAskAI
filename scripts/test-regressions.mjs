@@ -46,6 +46,7 @@ window.fixture.holdImage=()=>{attachmentWait=new Promise(resolve=>releaseAttachm
 window.fixture.releaseImage=()=>{attachmentWait=null;releaseAttachment();};
 window.fixture.holdLogin=()=>{loginWait=new Promise(resolve=>releaseLogin=resolve);};
 window.fixture.releaseLogin=()=>{loginWait=null;releaseLogin();};
+window.fixture.openReply=(conversationId)=>emit('app-shown',{reset:false,activation:++activation,conversationId});
 `;
 const server = await createServer({
   server: { port: 1422, host: "127.0.0.1", strictPort: true },
@@ -408,18 +409,27 @@ try {
   const box = await dialog.boundingBox();
   assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1);
   const close = await page.getByLabel("关闭设置").boundingBox();
-  const save = await page
-    .getByRole("button", { name: "保存设置" })
-    .boundingBox();
   assert.ok(close.y >= 0);
-  assert.ok(save.y + save.height <= page.viewportSize().height);
+  assert.equal(
+    await dialog.getByRole("button", { name: "保存设置" }).count(),
+    0,
+  );
+  assert.ok(
+    await page.evaluate(() =>
+      window.fixture.calls.some(
+        (c) =>
+          c.cmd === "save_settings" &&
+          c.args.value.newHotkey === "Ctrl+Shift+N",
+      ),
+    ),
+  );
   assert.ok(
     await page
       .locator(".dialog-body")
       .evaluate((el) => el.scrollHeight > el.clientHeight),
   );
   await page.screenshot({ path: ".artifacts/fix-settings-small-screen.png" });
-  await page.getByRole("button", { name: "保存设置" }).click();
+  await page.getByLabel("关闭设置").click();
   await dialog.waitFor({ state: "hidden" });
   await page.locator(".notice").waitFor({ state: "hidden", timeout: 5000 });
   await page.waitForFunction(() => {
@@ -1286,6 +1296,23 @@ try {
   await page.locator('[data-scene="spring-festival"]').waitFor();
   await page.getByRole("button", { name: /^新建对话 / }).click();
   await scene.waitFor({ state: "detached" });
+  await page.evaluate(() => window.fixture.openReply("c1"));
+  await page
+    .locator(".conversation-title")
+    .filter({ hasText: "历史对话 1" })
+    .waitFor();
+  await page.locator("[data-virtuoso-scroller]").first().waitFor();
+  const scrollStyle = await page
+    .locator("[data-virtuoso-scroller]")
+    .first()
+    .evaluate((el) => ({
+      button: getComputedStyle(el, "::-webkit-scrollbar-button").display,
+      track: getComputedStyle(el, "::-webkit-scrollbar-track").backgroundColor,
+      thumb: getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor,
+    }));
+  assert.equal(scrollStyle.button, "none");
+  assert.equal(scrollStyle.track, "rgba(0, 0, 0, 0)");
+  assert.notEqual(scrollStyle.thumb, scrollStyle.track);
   console.log(
     "Scene UI passed: reduced-motion rain, fade-in/out, continued motion beyond 10 seconds, manual close, no replay, follow-up, hide/resume and new chat.",
   );

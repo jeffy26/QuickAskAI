@@ -1222,5 +1222,141 @@
     "ru": "Уведомления",
     "fr": "Alertes",
     "es": "Avisos"
+  },
+  "青山": {
+    "en": "Jade peaks",
+    "ja": "青山",
+    "ko": "청산",
+    "ru": "Горные вершины",
+    "fr": "Cimes de jade",
+    "es": "Cumbres de jade"
+  },
+  "浅海": {
+    "en": "Shallows",
+    "ja": "浅瀬",
+    "ko": "얕은 바다",
+    "ru": "Мелководье",
+    "fr": "Lagon",
+    "es": "Orilla"
+  },
+  "柔绸": {
+    "en": "Silk",
+    "ja": "シルク",
+    "ko": "비단",
+    "ru": "Шёлк",
+    "fr": "Soie",
+    "es": "Seda"
+  },
+  "极光": {
+    "en": "Aurora",
+    "ja": "オーロラ",
+    "ko": "오로라",
+    "ru": "Сияние",
+    "fr": "Aurore",
+    "es": "Aurora"
+  },
+  "涟漪": {
+    "en": "Ripples",
+    "ja": "さざ波",
+    "ko": "물결",
+    "ru": "Рябь",
+    "fr": "Ondulations",
+    "es": "Ondas"
+  },
+  "柔彩": {
+    "en": "Pastels",
+    "ja": "淡彩",
+    "ko": "파스텔",
+    "ru": "Пастель",
+    "fr": "Pastels",
+    "es": "Pasteles"
+  },
+  "萤火": {
+    "en": "Fireflies",
+    "ja": "蛍火",
+    "ko": "반딧불",
+    "ru": "Светлячки",
+    "fr": "Lucioles",
+    "es": "Luciérnagas"
+  },
+  "等高线": {
+    "en": "Contours",
+    "ja": "等高線",
+    "ko": "등고선",
+    "ru": "Контуры",
+    "fr": "Courbes",
+    "es": "Contornos"
+  },
+  "棱镜": {
+    "en": "Prism",
+    "ja": "プリズム",
+    "ko": "프리즘",
+    "ru": "Призма",
+    "fr": "Prisme",
+    "es": "Prisma"
+  },
+  "上传图片": {
+    "en": "Upload image",
+    "ja": "画像を追加",
+    "ko": "이미지 업로드",
+    "ru": "Загрузить фото",
+    "fr": "Importer",
+    "es": "Subir imagen"
+  },
+  "选择背景图片": {
+    "en": "Choose a background image",
+    "ja": "背景画像を選択",
+    "ko": "배경 이미지 선택",
+    "ru": "Выбрать фон",
+    "fr": "Choisir un fond",
+    "es": "Elegir fondo"
+  },
+  "更换图片": {
+    "en": "Replace image",
+    "ja": "画像を変更",
+    "ko": "이미지 교체",
+    "ru": "Сменить фото",
+    "fr": "Remplacer l’image",
+    "es": "Cambiar imagen"
+  },
+  "移除背景": {
+    "en": "Remove background",
+    "ja": "背景を削除",
+    "ko": "배경 삭제",
+    "ru": "Удалить фон",
+    "fr": "Supprimer le fond",
+    "es": "Quitar fondo"
+  },
+  "我的图片": {
+    "en": "My image",
+    "ja": "自分の画像",
+    "ko": "내 이미지",
+    "ru": "Моё фото",
+    "fr": "Mon image",
+    "es": "Mi imagen"
+  },
+  "无法读取背景图片": {
+    "en": "Could not load the background image.",
+    "ja": "背景画像を読み込めません。",
+    "ko": "배경 이미지를 열 수 없습니다.",
+    "ru": "Не удалось открыть фон.",
+    "fr": "Impossible de charger le fond.",
+    "es": "No se pudo cargar la imagen."
+  },
+  "回复通知": {
+    "en": "Reply notifications",
+    "ja": "回答のお知らせ",
+    "ko": "답변 알림",
+    "ru": "Уведомления об ответах",
+    "fr": "Notifications de réponse",
+    "es": "Notificaciones de respuesta"
+  },
+  "未读角标": {
+    "en": "Unread badge",
+    "ja": "未読バッジ",
+    "ko": "읽지 않은 알림 배지",
+    "ru": "Счётчик непрочитанных",
+    "fr": "Pastille de messages",
+    "es": "Contador de no leídos"
   }
 }

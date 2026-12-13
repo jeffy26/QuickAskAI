@@ -1,5 +1,5 @@
 import { browserLanguage, languages, type Language } from "./i18n";
-import type { Scene } from "./sceneIntent";
+
 export const providers = ["deepseek", "qianwen", "doubao"] as const;
 export type Provider = (typeof providers)[number];
 export const providerNames: Record<Provider, string> = {
@@ -53,7 +53,8 @@ export interface Conversation {
 }
 export interface Settings {
   language: Language;
-  background: "static" | Scene["kind"];
+  background:
+    "static" | "custom" | keyof typeof wallpapers | keyof typeof motionThemes;
   sound: boolean;
   notifications: boolean;
   hotkey: string;
@@ -93,27 +94,25 @@ export const defaults: Settings = {
   memoryMode: "eco",
   theme: "system",
 };
-export const sceneNames: Record<Scene["kind"], string> = {
-  sunny: "晴天",
-  night: "晴夜",
-  cloudy: "多云",
-  overcast: "阴天",
-  fog: "薄雾",
-  wind: "清风",
-  rain: "小雨",
-  downpour: "大雨",
-  storm: "雷雨",
-  snow: "飘雪",
-  christmas: "圣诞节",
-  "new-year": "元旦",
-  "spring-festival": "春节",
+export const wallpapers = { ridge: "青山", tide: "浅海", silk: "柔绸" };
+export const motionThemes = {
+  aurora: "极光",
+  ripple: "涟漪",
+  mesh: "柔彩",
+  firefly: "萤火",
+  contour: "等高线",
+  prism: "棱镜",
 };
 
 export function loadPreferences(value: Partial<Settings>): Settings {
   const settings = { ...defaults, ...value };
   if (!Object.hasOwn(languages, settings.language))
     settings.language = browserLanguage;
-  if (!Object.hasOwn(sceneNames, settings.background))
+  if (
+    settings.background !== "custom" &&
+    !Object.hasOwn(wallpapers, settings.background) &&
+    !Object.hasOwn(motionThemes, settings.background)
+  )
     settings.background = "static";
   return settings;
 }
