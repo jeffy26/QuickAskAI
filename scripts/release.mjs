@@ -8,11 +8,51 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import assert from "node:assert/strict";
 const read = (file) => readFileSync(file, "utf8");
 const { version } = JSON.parse(read("package.json"));
 const config = JSON.parse(read("src-tauri/tauri.conf.json"));
+
+// Tauri's prehashed Minisign format binds both the binary and its trusted
+// version comment. Catch a wrong repository secret before publishing a release.
+function verifyPackage(file, signature) {
+  const decode = (value) => Buffer.from(value, "base64");
+  const lines = (value) => decode(value).toString().split(/\r?\n/);
+  const publicBytes = decode(lines(config.plugins.updater.pubkey)[1]);
+  const [, payload, comment, global] = lines(signature);
+  const packet = decode(payload);
+  assert.equal(packet.subarray(0, 2).toString(), "ED");
+  assert.deepEqual(packet.subarray(2, 10), publicBytes.subarray(2, 10));
+  const key = createPublicKey({
+    key: {
+      kty: "OKP",
+      crv: "Ed25519",
+      x: publicBytes.subarray(10).toString("base64url"),
+    },
+    format: "jwk",
+  });
+  const sig = packet.subarray(10);
+  const trusted = comment.slice("trusted comment: ".length);
+  assert.ok(
+    comment.startsWith("trusted comment: ") &&
+      trusted.split("\t").includes("version:" + version),
+  );
+  assert.ok(
+    verify(
+      null,
+      Buffer.concat([sig, Buffer.from(trusted)]),
+      key,
+      decode(global),
+    ),
+    "Invalid signed comment",
+  );
+  const digest = createHash("blake2b512").update(readFileSync(file)).digest();
+  assert.ok(
+    verify(null, digest, key, sig),
+    "Invalid update signature: " + file,
+  );
+}
 const targets = {
   "windows-x86_64": ["win32", "x64", "nsis", "-setup.exe"],
   "darwin-aarch64": ["darwin", "arm64", "macos", ".app.tar.gz"],
@@ -51,8 +91,10 @@ if (operation === "check") {
     const dest = join(out, prefix + platform + suffix);
     assert.ok(statSync(source).size > 1_000_000);
     copyFileSync(source, dest);
-    if (signed && suffix !== ".dmg")
+    if (signed && suffix !== ".dmg") {
+      verifyPackage(dest, read(source + ".sig").trim());
       copyFileSync(source + ".sig", dest + ".sig");
+    }
   };
   mkdirSync(out, { recursive: true });
   if (folder === "macos") copy("dmg", ".dmg");
@@ -67,11 +109,7 @@ if (operation === "check") {
     if (folder === "macos") statSync(join(out, prefix + id + ".dmg"));
     statSync(join(out, file));
     const signature = read(join(out, file + ".sig")).trim();
-    const lines = Buffer.from(signature, "base64").toString().split(/\r?\n/);
-    assert.ok(
-      lines[2]?.startsWith("trusted comment:") && lines[2].includes(version),
-      "Missing signed version for " + id,
-    );
+    verifyPackage(join(out, file), signature);
     platforms[id] = { url: base + file, signature };
   }
   const manifest = {

@@ -19,6 +19,8 @@ for(let i=0;i<8;i++)chats['c'+i]={id:'c'+i,title:'历史对话 '+i,provider:'dee
 async function event(payload){if(payload.conversationId&&chats[payload.conversationId])chats[payload.conversationId]=applyEvent(chats[payload.conversationId],payload);await emit('engine-event',payload);}
 mockIPC(async(cmd,args={})=>{calls.push({cmd,args:JSON.parse(JSON.stringify(args))});switch(cmd){
 case 'load_settings':return settings;
+case 'check_update':return args.private ? {version:'9.9.9',notes:'Test release'} : null;
+case 'install_update':throw 'download';
 case 'storage_notice':return location.search.includes('recovery=1')?'本地数据库已重建，恢复 29 条对话。原文件备份：C:/Users/Test/AppData/Local/ai.quickask.desktop/recovery/test/original':null;
 case 'list_conversations':return Object.values(chats).sort((a,b)=>b.updatedAt-a.updatedAt).slice(args.offset,args.offset+50).map(c=>({...c,messages:[]}));
 case 'get_conversation':return structuredClone(chats[args.id]);
@@ -429,6 +431,20 @@ try {
       .evaluate((el) => el.scrollHeight > el.clientHeight),
   );
   await page.screenshot({ path: ".artifacts/fix-settings-small-screen.png" });
+  const settingButton = (name) => dialog.getByRole("button", { name, exact: true });
+  await settingButton("更新").click();
+  await settingButton("检查更新").click();
+  await dialog.getByText("已是最新版本").waitFor();
+  await settingButton("通过 GitHub CLI 检查私有版本").click();
+  await dialog.getByText("Test release").waitFor();
+  const installations = () => page.evaluate(() =>
+    window.fixture.calls.filter((c) => c.cmd === "install_update").map((c) => c.args.version),
+  );
+  assert.deepEqual(await installations(), []);
+  await settingButton("安装并重启").click();
+  await dialog.getByText("下载或签名验证失败，已取消安装。").waitFor();
+  assert.deepEqual(await installations(), ["9.9.9"]);
+  console.log("Update checks passed: current, private, explicit installation, signature failure.");
   await page.getByLabel("关闭设置").click();
   await dialog.waitFor({ state: "hidden" });
   await page.locator(".notice").waitFor({ state: "hidden", timeout: 5000 });
