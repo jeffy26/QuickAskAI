@@ -1024,7 +1024,8 @@ footer {
 }
 .setting-row label {
   font-size: 11px;
-  flex-shrink: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .setting-row small {
   display: block;
@@ -1073,6 +1074,133 @@ footer {
 .settings-dialog {
   height: 100%;
   max-height: 100%;
+}
+.settings-tabs,
+.shade-picker {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.settings-tabs {
+  margin: 2px 0 8px;
+}
+.settings-tabs button,
+.shade-picker button {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  padding: 7px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.settings-tabs [aria-pressed="true"],
+.shade-picker [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #172e5317;
+  font-weight: 600;
+}
+.dialog-body h3 {
+  font-size: 12px;
+  margin: 13px 0 9px;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  gap: 8px;
+}
+.theme-grid button {
+  padding: 3px 3px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: 10px;
+}
+.theme-grid button:hover {
+  background: var(--hover);
+}
+.theme-grid [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.theme-sample {
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  color: white;
+  height: 39px;
+  border-radius: 6px;
+  margin-bottom: 5px;
+}
+.theme-check {
+  margin-left: auto;
+  background: var(--accent);
+  border-radius: 50%;
+  padding: 2px;
+}
+.setting-row input[role="switch"] {
+  appearance: none;
+  width: 33px;
+  height: 19px;
+  border: none;
+  padding: 2px;
+  margin: 0;
+  background: var(--muted);
+  border-radius: 20px;
+  cursor: pointer;
+}
+.setting-row input[role="switch"]::after {
+  display: block;
+  content: "";
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.15s ease-out;
+}
+.setting-row input[role="switch"]:checked {
+  background: var(--accent);
+}
+.setting-row input[role="switch"]:checked::after {
+  transform: translateX(14px);
+}
+.setting-row select {
+  max-width: 55%;
+}
+.settings-dialog .setting-row {
+  padding: 10px 0;
+}
+.settings-dialog .dialog-actions {
+  margin-top: 8px;
+}
+.settings-dialog .dialog-body {
+  scrollbar-gutter: stable;
+}
+.settings-dialog .setting-row small {
+  line-height: 1.45;
+}
+.settings-dialog .setting-row > span {
+  white-space: nowrap;
+}
+.settings-dialog .setting-row > label {
+  max-width: 60%;
+}
+.settings-dialog .setting-row > input[role="switch"] {
+  flex-shrink: 0;
+}
+.settings-dialog .setting-row > .shortcut-recorder {
+  max-width: 52%;
+}
+.settings-dialog .setting-row > .shortcut-recorder input {
+  max-width: 100%;
+}
+.dialog-body .shortcut-recorder {
+  flex-shrink: 0;
 }
 .dialog-body {
   flex: 1;

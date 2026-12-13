@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { call, desktop } from "./bridge";
 import { shortcutFromKeyboard } from "./state";
+import { useTranslation } from "./i18n";
 
 export function ShortcutRecorder({
   label,
@@ -11,6 +12,7 @@ export function ShortcutRecorder({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslation();
   const [recording, setRecording] = useState(false);
   const [modifiers, setModifiers] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -27,7 +29,7 @@ export function ShortcutRecorder({
         ref={input}
         aria-label={label}
         readOnly
-        value={recording ? `${modifiers}按下组合键…` : value}
+        value={recording ? modifiers + t("按下组合键…") : value}
         className={recording ? "recording" : ""}
         onFocus={() => {
           setModifiers("");
@@ -75,7 +77,9 @@ export function ShortcutRecorder({
             );
         }}
       />
-      <small>{recording ? "按 Esc 取消录制" : "点击后直接按组合键"}</small>
+      <small>
+        {recording ? t("按 Esc 取消录制") : t("点击后直接按组合键")}
+      </small>
     </div>
   );
 }

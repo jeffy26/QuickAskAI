@@ -43,6 +43,8 @@ pub async fn open_reference_preview(
     }
     let url = super::external_link::web_url(&url)?;
     let app = caller.app_handle();
+    let prefs = super::settings(&app.state::<super::State>());
+    let language = super::preferences::language(&prefs);
     let dev_origin = app.config().build.dev_url.as_ref().map(Url::origin);
     let can_navigate =
         move |target: &Url| allowed(target) && dev_origin.as_ref() != Some(&target.origin());
@@ -70,6 +72,7 @@ pub async fn open_reference_preview(
     query
         .query_pairs_mut()
         .append_pair("previewHost", host)
+        .append_pair("lang", language)
         .append_pair(
             "previewTitle",
             &title
@@ -99,7 +102,10 @@ pub async fn open_reference_preview(
     let window = WindowBuilder::new(app, WINDOW)
         .parent(&parent)
         .map_err(|error| error.to_string())?
-        .title("QuickAskAI · 引用预览")
+        .title(format!(
+            "QuickAskAI · {}",
+            super::preferences::text(language, "引用预览")
+        ))
         .decorations(false)
         .skip_taskbar(true)
         .resizable(false)

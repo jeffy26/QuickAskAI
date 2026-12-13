@@ -1,4 +1,12 @@
-import { memo, useState, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  memo,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useContext,
+} from "react";
+import { LanguageContext, localDetail, useTranslation } from "./i18n";
 import { Copy, Check } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -23,6 +31,8 @@ const MessageCard = memo(function MessageCard({
   reasoningOpen: boolean;
   onReasoningToggle: (id: string, open: boolean) => void;
 }) {
+  const language = useContext(LanguageContext);
+  const t = useTranslation();
   const [copyState, setCopyState] = useState<
     "idle" | "copying" | "copied" | "error"
   >("idle");
@@ -73,7 +83,7 @@ const MessageCard = memo(function MessageCard({
     return () => observer.disconnect();
   }, [keepThinkingHeight, m.id, reasoningOpen]);
   const time = messageTime(m.createdAt);
-  const label = copyLabel(m);
+  const label = t(copyLabel(m));
   async function copy() {
     clearTimeout(copyTimer.current);
     setCopyState("copying");
@@ -92,15 +102,20 @@ const MessageCard = memo(function MessageCard({
       data-message-id={m.id}
       tabIndex={0}
       aria-label={
-        m.role === "user" ? "你的消息" : `${providerNames[provider]}的回复`
+        m.role === "user"
+          ? t("你的消息")
+          : t("{provider}的回复").replace(
+              "{provider}",
+              t(providerNames[provider]),
+            )
       }
     >
       {m.role === "assistant" && (
         <div className="message-role">
           <ProviderLogo provider={provider} size={18} />
-          {providerNames[provider]}
+          {t(providerNames[provider])}
           {busy(m.status) && (m.content || m.reasoning || m.reasoningTitle) && (
-            <LoadingIndicator size={12} label="正在生成" />
+            <LoadingIndicator size={12} label={t("正在生成")} />
           )}
         </div>
       )}
@@ -119,7 +134,7 @@ const MessageCard = memo(function MessageCard({
           >
             <summary>
               {m.reasoningTitle ||
-                (busy(m.status) && !m.content ? "正在思考…" : "思考过程")}
+                (busy(m.status) && !m.content ? t("正在思考…") : t("思考过程"))}
             </summary>
             <Markdown
               components={markdownComponents}
@@ -149,7 +164,7 @@ const MessageCard = memo(function MessageCard({
             !m.reasoningTitle &&
             busy(m.status) && (
               <div className="response-loading">
-                <LoadingIndicator size={24} label="等待回复" />
+                <LoadingIndicator size={24} label={t("等待回复")} />
               </div>
             )}
         </div>
@@ -158,8 +173,8 @@ const MessageCard = memo(function MessageCard({
             className={`message-note ${m.status === "uncertain" ? "warning" : ""}`}
           >
             {/locator\.click: Timeout/.test(m.detail)
-              ? "官网发送入口未就绪，先前这次发送未能完成。"
-              : m.detail}
+              ? t("官网发送入口未就绪，先前这次发送未能完成。")
+              : localDetail(m.detail, language)}
           </p>
         )}
       </div>
@@ -169,12 +184,12 @@ const MessageCard = memo(function MessageCard({
             {m.delivery === "pending" ? (
               <>
                 <LoadingIndicator size={12} />
-                发送中
+                {t("发送中")}
               </>
             ) : m.delivery === "not_sent" ? (
-              "未发送"
+              t("未发送")
             ) : (
-              "待确认"
+              t("待确认")
             )}
           </small>
         )}
@@ -186,7 +201,9 @@ const MessageCard = memo(function MessageCard({
                 : new Date(m.createdAt!).toISOString()
             }
             title={
-              time === "--:--" ? "该历史消息未记录时间" : `消息时间 ${time}`
+              time === "--:--"
+                ? t("该历史消息未记录时间")
+                : t("消息时间") + " " + time
             }
           >
             {time}
@@ -200,16 +217,16 @@ const MessageCard = memo(function MessageCard({
             }
             aria-label={
               copyState === "copied"
-                ? "已复制"
+                ? t("已复制")
                 : copyState === "error"
-                  ? "复制失败，点击重试"
+                  ? t("复制失败，点击重试")
                   : label
             }
             title={
               copyState === "copied"
-                ? "已复制"
+                ? t("已复制")
                 : copyState === "error"
-                  ? "复制失败，点击重试"
+                  ? t("复制失败，点击重试")
                   : label
             }
           >
@@ -217,9 +234,9 @@ const MessageCard = memo(function MessageCard({
           </button>
           <span className="sr-only" aria-live="polite">
             {copyState === "copied"
-              ? "已复制到剪贴板"
+              ? t("已复制到剪贴板")
               : copyState === "error"
-                ? "复制失败，请重试"
+                ? t("复制失败，请重试")
                 : ""}
           </span>
         </div>

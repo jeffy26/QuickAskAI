@@ -33,6 +33,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { call, desktop } from "./bridge";
 import {
   defaults,
+  loadPreferences,
   providerNames,
   providers,
   type Provider,
@@ -53,6 +54,8 @@ import { usePanelWindow } from "./usePanelWindow";
 import { ProviderLogo } from "./ProviderLogo";
 import { LoadingIndicator } from "./LoadingIndicator";
 import { SceneLayer, useReplyScene } from "./SceneLayer";
+import { LanguageContext, languages, localDetail, translate } from "./i18n";
+import { ThemePicker } from "./ThemePicker";
 const id = () => crypto.randomUUID();
 const labels: Record<string, string> = {
   draft: "草稿",
@@ -84,6 +87,7 @@ function Brand() {
 }
 export default function App() {
   const [settings, setSettings] = useState<Settings>(defaults);
+  const t = (key: string) => translate(settings.language, key);
   const [history, setHistory] = useState<Conversation[]>([]);
   const [cache, setCache] = useState<Record<string, Conversation>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -163,7 +167,7 @@ export default function App() {
     dismissScene,
     pauseScene,
     resumeScene,
-  } = useReplyScene(current?.messages.at(-1));
+  } = useReplyScene(current?.messages.at(-1), settings.background);
   const expanded = !!current && current.messages.length > 0;
   useEffect(() => {
     if (!desktop || provider === "deepseek" || working || busy(current?.status))
@@ -231,7 +235,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     call<Settings>("load_settings")
-      .then(setSettings)
+      .then((value) => setSettings(loadPreferences(value)))
       .catch((e) => showNotice(String(e)));
     refresh().catch((e) => showNotice(String(e)));
     if (desktop)
@@ -243,7 +247,8 @@ export default function App() {
   }, [refresh, showNotice]);
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    document.documentElement.lang = settings.language;
+  }, [settings.theme, settings.language]);
   const persistDraft = useCallback(async () => {
     const s = state.current;
     if (s.selected) {
@@ -267,7 +272,9 @@ export default function App() {
     } else if (s.text.trim() || s.attachments.length) {
       const c: Conversation = {
         id: id(),
-        title: s.text.trim().slice(0, 36) || "图片草稿",
+        title:
+          s.text.trim().slice(0, 36) ||
+          translate(s.settings.language, "图片草稿"),
         provider: s.provider,
         updatedAt: Date.now(),
         messages: [],
@@ -391,7 +398,7 @@ export default function App() {
             qianwen: "offline",
             doubao: "offline",
           });
-          showNotice(e.detail || "后台退出");
+          showNotice(e.detail || t("后台退出"));
           return;
         }
         if (e.kind === "error" && e.provider) {
@@ -525,13 +532,13 @@ export default function App() {
   async function addFiles(files: File[]) {
     try {
       if (attachments.length + files.length > 4)
-        throw new Error("最多添加 4 张图片");
+        throw new Error(t("最多添加 4 张图片"));
       const added: Attachment[] = [];
       for (const f of files) {
         if (!["image/png", "image/jpeg", "image/webp"].includes(f.type))
-          throw new Error("支持 PNG/JPEG/WebP 图片");
+          throw new Error(t("支持 PNG/JPEG/WebP 图片"));
         if (f.size > 10 * 1024 * 1024)
-          throw new Error("单张图片不能超过 10 MiB");
+          throw new Error(t("单张图片不能超过 10 MiB"));
         const data = await new Promise<string>((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve(String(r.result));
@@ -574,7 +581,7 @@ export default function App() {
         ? structuredClone(current)
         : {
             id: id(),
-            title: text.trim().slice(0, 36) || "图片对话",
+            title: text.trim().slice(0, 36) || t("图片对话"),
             provider,
             updatedAt: Date.now(),
             messages: [],
@@ -705,7 +712,7 @@ export default function App() {
   const actionBusy =
     working || currentBusy || history.some((c) => busy(c.status));
   return (
-    <>
+    <LanguageContext.Provider value={settings.language}>
       <main className="app-wrap">
         <div
           className={`shell ${expanded ? "is-expanded" : ""} ${historyOpen ? "history-open" : ""} ${settingsOpen ? "has-settings" : ""} ${settingsOpen || exportOpen ? "has-modal" : ""}`}
@@ -715,7 +722,7 @@ export default function App() {
           {playing && <SceneLayer key={playing.requestId} scene={playing} />}
           {!desktop && (
             <div className="preview-banner">
-              界面预览 · 连接供应商请使用桌面版
+              {t("界面预览 · 连接供应商请使用桌面版")}
             </div>
           )}
           <AnimatedRegion
@@ -739,22 +746,22 @@ export default function App() {
                   <div>
                     <button
                       className="icon-button"
-                      title="导出对话"
+                      title={t("导出对话")}
                       onClick={() => setExportOpen(true)}
                     >
                       <Download size={15} />
                     </button>
                     <button
                       className="icon-button"
-                      title="新建对话 Ctrl+N"
+                      title={t("新建对话") + " " + settings.newHotkey}
                       onClick={newChat}
                     >
                       <Plus size={17} />
                     </button>
                     <button
                       className="icon-button"
-                      title="收起窗口 Esc"
-                      aria-label="收起窗口"
+                      title={t("收起窗口") + " Esc"}
+                      aria-label={t("收起窗口")}
                       onClick={hidePanel}
                     >
                       <X size={15} />
@@ -783,13 +790,13 @@ export default function App() {
                 QuickAsk<span>AI</span>
               </span>
               <span className="context-label">
-                {selected ? "继续对话" : "随时一问，即刻开始"}
+                {selected ? t("继续对话") : t("随时一问，即刻开始")}
               </span>
               {!expanded && (
                 <button
                   className="icon-button close-window"
-                  title="收起窗口 Esc"
-                  aria-label="收起窗口"
+                  title={t("收起窗口") + " Esc"}
+                  aria-label={t("收起窗口")}
                   onClick={hidePanel}
                 >
                   <X size={15} />
@@ -799,8 +806,8 @@ export default function App() {
             <textarea
               ref={input}
               autoFocus
-              aria-label="提问输入框"
-              placeholder={selected ? "继续这个话题…" : "有什么想问的？"}
+              aria-label={t("提问输入框")}
+              placeholder={selected ? t("继续这个话题…") : t("有什么想问的？")}
               value={text}
               rows={1}
               onChange={(e) => setText(e.target.value)}
@@ -828,7 +835,7 @@ export default function App() {
                   <div className="attachment" key={a.id}>
                     <AttachmentImage attachment={a} />
                     <button
-                      title="移除图片"
+                      title={t("移除图片")}
                       onClick={() =>
                         setAttachments((xs) => xs.filter((x) => x.id !== a.id))
                       }
@@ -843,7 +850,7 @@ export default function App() {
               <Menu.Root onOpenChange={setMenuOpen}>
                 <Menu.Trigger className="provider-button" disabled={working}>
                   <ProviderLogo provider={provider} size={16} />
-                  {providerNames[provider]}
+                  {t(providerNames[provider])}
                   <ChevronDown size={12} />
                 </Menu.Trigger>
                 <Menu.Portal>
@@ -855,7 +862,7 @@ export default function App() {
                         onSelect={() => switchProvider(p)}
                       >
                         <ProviderLogo provider={p} size={17} />
-                        {providerNames[p]}
+                        {t(providerNames[p])}
                         {p === provider && <Check size={13} />}
                       </Menu.Item>
                     ))}
@@ -866,10 +873,10 @@ export default function App() {
                 className={`thinking-toggle ${thinking ? "active" : ""}`}
                 title={
                   provider === "qianwen"
-                    ? "对应千问官网的思考研究模式"
+                    ? t("对应千问官网的思考研究模式")
                     : provider === "doubao"
-                      ? "对应豆包官网的专家模式"
-                      : "需要官网提供并能确认思考模式"
+                      ? t("对应豆包官网的专家模式")
+                      : t("需要官网提供并能确认思考模式")
                 }
               >
                 <input
@@ -877,12 +884,12 @@ export default function App() {
                   checked={thinking}
                   onChange={(e) => setThinking(e.target.checked)}
                 />
-                深度思考
+                {t("深度思考")}
               </label>
-              <label className="icon-button image-input" title="添加图片">
+              <label className="icon-button image-input" title={t("添加图片")}>
                 <ImagePlus size={17} />
                 <input
-                  aria-label="添加图片"
+                  aria-label={t("添加图片")}
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   multiple
@@ -895,18 +902,20 @@ export default function App() {
               <span className="action-spacer" />
               <span className="enter-label">
                 {currentBusy ? (
-                  <LoadingIndicator size={14} label="正在处理" />
+                  <LoadingIndicator size={14} label={t("正在处理")} />
                 ) : (
                   <>
-                    发送 <kbd>↵</kbd>
+                    {t("发送")} <kbd>↵</kbd>
                   </>
                 )}
               </span>
               <button
                 className={`send-button ${currentBusy ? "stop" : ""}`}
-                aria-label={currentBusy ? "停止生成" : "发送消息"}
+                aria-label={currentBusy ? t("停止生成") : t("发送消息")}
                 title={
-                  loginRequired && !currentBusy ? "请先在右下角登录" : undefined
+                  loginRequired && !currentBusy
+                    ? t("请先在右下角登录")
+                    : undefined
                 }
                 disabled={
                   !currentBusy &&
@@ -936,7 +945,7 @@ export default function App() {
                 }}
               >
                 <Clock3 size={12} />
-                最近对话
+                {t("最近对话")}
                 <ChevronDown
                   size={12}
                   className={historyOpen ? "rotated" : ""}
@@ -944,7 +953,7 @@ export default function App() {
               </button>
               <button onClick={newChat}>
                 <Plus size={13} />
-                新对话 <kbd>{settings.newHotkey}</kbd>
+                {t("新对话")} <kbd>{settings.newHotkey}</kbd>
               </button>
             </div>
             <AnimatedRegion
@@ -959,14 +968,14 @@ export default function App() {
                       <MessageSquare size={21} />
                       <span>✦</span>
                     </div>
-                    <span>灵感从一个问题开始</span>
-                    <small>你的对话会保存在这里，随时回来继续。</small>
+                    <span>{t("灵感从一个问题开始")}</span>
+                    <small>{t("你的对话会保存在这里，随时回来继续。")}</small>
                   </div>
                 ) : (
                   <div
                     className="history-list"
                     role="listbox"
-                    aria-label="最近对话"
+                    aria-label={t("最近对话")}
                     onScroll={async (e) => {
                       const el = e.currentTarget;
                       if (
@@ -1000,14 +1009,15 @@ export default function App() {
                         </span>
                         <span className="history-title">{c.title}</span>
                         <span className="history-provider">
-                          {providerNames[c.provider]}
+                          {t(providerNames[c.provider])}
                         </span>
                         <span className="history-status">
                           {busy(c.status) && <LoadingIndicator size={10} />}
-                          {labels[c.status]}
+                          {t(labels[c.status])}
                         </span>
                         <time>
-                          {new Intl.DateTimeFormat("zh-CN", {
+                          {new Intl.DateTimeFormat(settings.language, {
+                            hourCycle: "h23",
                             hour: "2-digit",
                             minute: "2-digit",
                           }).format(c.updatedAt)}
@@ -1022,8 +1032,10 @@ export default function App() {
           </section>
           {notice && (
             <div className={`notice ${noticeKind}`} role="status">
-              <span>{notice}</span>
-              <button title="关闭提示" onClick={() => setNotice("")}>
+              <span title={notice}>
+                {localDetail(notice, settings.language)}
+              </span>
+              <button title={t("关闭提示")} onClick={() => setNotice("")}>
                 <X size={12} />
               </button>
             </div>
@@ -1034,23 +1046,33 @@ export default function App() {
                 type="button"
                 className="scene-close"
                 disabled={leaving}
-                onClick={dismissScene}
+                onClick={async () => {
+                  if (settings.background === "static") return dismissScene();
+                  const value: Settings = { ...settings, background: "static" };
+                  try {
+                    await call("save_settings", { value });
+                    setSettings(value);
+                  } catch (error) {
+                    showNotice(String(error));
+                  }
+                }}
               >
                 <CircleX size={13} aria-hidden="true" />
-                关闭动画
+                {t("关闭动画")}
               </button>
             ) : (
               <span className="keyboard-hint">
-                <kbd>esc</kbd>收起
+                <kbd>esc</kbd>
+                {t("收起")}
               </span>
             )}
             <span
               className={`connection ${connection}`}
               role="status"
-              title={providerNames[provider]}
+              title={t(providerNames[provider])}
             >
               <i aria-hidden="true" />
-              {loginLabels[connection] || loginLabels.unchecked}
+              {t(loginLabels[connection] || loginLabels.unchecked)}
             </span>
             {["unchecked", "offline", "needs_login", "restricted"].includes(
               connection,
@@ -1058,16 +1080,16 @@ export default function App() {
               <button
                 className="footer-login"
                 type="button"
-                aria-label={`登录 ${providerNames[provider]}`}
+                aria-label={t("登录") + " " + t(providerNames[provider])}
                 title={
                   connection === "restricted"
-                    ? "打开浏览器完成登录或验证"
+                    ? t("打开浏览器完成登录或验证")
                     : undefined
                 }
                 disabled={actionBusy}
                 onClick={() => connect()}
               >
-                登录
+                {t("登录")}
               </button>
             )}
             {connection === "restricted" && (
@@ -1077,13 +1099,13 @@ export default function App() {
                 disabled={actionBusy}
                 onClick={() => connect(true)}
               >
-                重新检查
+                {t("重新检查")}
               </button>
             )}
             <button
               className="icon-button"
-              title="设置"
-              aria-label="设置"
+              title={t("设置")}
+              aria-label={t("设置")}
               onClick={() => setSettingsOpen(true)}
             >
               <SettingsIcon size={15} />
@@ -1098,7 +1120,10 @@ export default function App() {
                   await call("save_settings", { value });
                   setSettings(value);
                   setSettingsOpen(false);
-                  showNotice("设置已保存", "success");
+                  showNotice(
+                    translate(value.language, "设置已保存"),
+                    "success",
+                  );
                 } catch (e) {
                   throw e;
                 }
@@ -1111,11 +1136,11 @@ export default function App() {
               className="overlay"
               role="dialog"
               aria-modal="true"
-              aria-label="导出对话"
+              aria-label={t("导出对话")}
             >
               <div className="dialog">
                 <header>
-                  <h2>分享这段对话</h2>
+                  <h2>{t("分享这段对话")}</h2>
                   <button
                     className="icon-button"
                     onClick={() => setExportOpen(false)}
@@ -1123,14 +1148,14 @@ export default function App() {
                     <X size={17} />
                   </button>
                 </header>
-                <p>让一个好问题，走得更远。</p>
+                <p>{t("让一个好问题，走得更远。")}</p>
                 <label className="check-row">
                   <input
                     type="checkbox"
                     checked={includeReasoning}
                     onChange={(e) => setIncludeReasoning(e.target.checked)}
                   />
-                  包含思考过程
+                  {t("包含思考过程")}
                 </label>
                 <div className="export-options">
                   <button
@@ -1139,15 +1164,15 @@ export default function App() {
                   >
                     <Download size={19} />
                     <strong>Markdown</strong>
-                    <small>保留原文和附件</small>
+                    <small>{t("保留原文和附件")}</small>
                   </button>
                   <button
                     disabled={working}
                     onClick={() => exportConversation("pdf")}
                   >
                     <PanelTop size={19} />
-                    <strong>阅读版 PDF</strong>
-                    <small>A4 排版 · 公式与代码</small>
+                    <strong>{t("阅读版 PDF")}</strong>
+                    <small>{t("A4 排版 · 公式与代码")}</small>
                   </button>
                 </div>
               </div>
@@ -1155,7 +1180,7 @@ export default function App() {
           )}
         </div>
       </main>
-    </>
+    </LanguageContext.Provider>
   );
 }
 function SettingsPanel({
@@ -1170,6 +1195,8 @@ function SettingsPanel({
   working: boolean;
 }) {
   const [draft, setDraft] = useState(value);
+  const [tab, setTab] = useState<"常规" | "外观" | "提醒">("常规");
+  const t = (key: string) => translate(draft.language, key);
   const [error, setError] = useState("");
   const set = <K extends keyof Settings>(key: K, v: Settings[K]) =>
     setDraft((s) => ({ ...s, [key]: v }));
@@ -1178,7 +1205,7 @@ function SettingsPanel({
       className="overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="设置"
+      aria-label={t("设置")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -1186,123 +1213,171 @@ function SettingsPanel({
         }
       }}
     >
-      <div className="dialog settings-dialog">
-        <header>
-          <h2>偏好设置</h2>
-          <button
-            className="icon-button"
-            aria-label="关闭设置"
-            onClick={onClose}
-          >
-            <X size={17} />
-          </button>
-        </header>
-        <div className="dialog-body">
-          <div className="setting-row">
-            <label>
-              唤起快捷键<small>在任意应用中呼出 QuickAskAI</small>
-            </label>
-            <ShortcutRecorder
-              label="唤起快捷键"
-              value={draft.hotkey}
-              onChange={(value) => set("hotkey", value)}
-            />
-          </div>
-          <div className="setting-row">
-            <label>新建对话快捷键</label>
-            <ShortcutRecorder
-              label="新建对话快捷键"
-              value={draft.newHotkey}
-              onChange={(value) => set("newHotkey", value)}
-            />
-          </div>
-          <div className="setting-row">
-            <label>再次唤起时</label>
-            <select
-              aria-label="再次唤起时"
-              value={draft.reopen}
-              onChange={(e) =>
-                set("reopen", e.target.value as Settings["reopen"])
-              }
+      <LanguageContext.Provider value={draft.language}>
+        <div className="dialog settings-dialog">
+          <header>
+            <h2>{t("偏好设置")}</h2>
+            <button
+              className="icon-button"
+              aria-label={t("关闭设置")}
+              onClick={onClose}
             >
-              <option value="timeout">超过指定时间后新建</option>
-              <option value="restore">始终恢复现场</option>
-              <option value="new">始终进入新对话</option>
-            </select>
+              <X size={17} />
+            </button>
+          </header>
+          <nav className="settings-tabs" aria-label={t("偏好设置")}>
+            {(["常规", "外观", "提醒"] as const).map((name) => (
+              <button
+                key={name}
+                aria-pressed={tab === name}
+                onClick={() => setTab(name)}
+              >
+                {t(name)}
+              </button>
+            ))}
+          </nav>
+          <div className="dialog-body" key={tab}>
+            {tab === "常规" && (
+              <>
+                <div className="setting-row">
+                  <label htmlFor="language">{t("语言")}</label>
+                  <select
+                    id="language"
+                    value={draft.language}
+                    onChange={(e) =>
+                      set("language", e.target.value as Settings["language"])
+                    }
+                  >
+                    {Object.entries(languages).map(([code, name]) => (
+                      <option key={code} value={code} lang={code}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="setting-row">
+                  <label>
+                    {t("唤起快捷键")}
+                    <small>{t("在任意应用中呼出 QuickAskAI")}</small>
+                  </label>
+                  <ShortcutRecorder
+                    label={t("唤起快捷键")}
+                    value={draft.hotkey}
+                    onChange={(value) => set("hotkey", value)}
+                  />
+                </div>
+                <div className="setting-row">
+                  <label>{t("新建对话快捷键")}</label>
+                  <ShortcutRecorder
+                    label={t("新建对话快捷键")}
+                    value={draft.newHotkey}
+                    onChange={(value) => set("newHotkey", value)}
+                  />
+                </div>
+                <div className="setting-row">
+                  <label>{t("再次唤起时")}</label>
+                  <select
+                    aria-label={t("再次唤起时")}
+                    value={draft.reopen}
+                    onChange={(e) =>
+                      set("reopen", e.target.value as Settings["reopen"])
+                    }
+                  >
+                    <option value="timeout">{t("超过指定时间后新建")}</option>
+                    <option value="restore">{t("始终恢复现场")}</option>
+                    <option value="new">{t("始终进入新对话")}</option>
+                  </select>
+                </div>
+                {draft.reopen === "timeout" && (
+                  <div className="setting-row">
+                    <label>{t("隐藏多久后新建")}</label>
+                    <span>
+                      <input
+                        className="number"
+                        type="number"
+                        min="0.1"
+                        max="168"
+                        step="0.5"
+                        value={draft.timeoutHours}
+                        onChange={(e) =>
+                          set("timeoutHours", Number(e.target.value))
+                        }
+                      />{" "}
+                      {t("小时")}
+                    </span>
+                  </div>
+                )}
+                <div className="setting-row">
+                  <label htmlFor="memory-mode">
+                    {t("后台策略")}
+                    <small>{t("省内存模式空闲 10 分钟后关闭浏览器")}</small>
+                  </label>
+                  <select
+                    id="memory-mode"
+                    value={draft.memoryMode}
+                    onChange={(e) =>
+                      set(
+                        "memoryMode",
+                        e.target.value as Settings["memoryMode"],
+                      )
+                    }
+                  >
+                    <option value="eco">{t("省内存")}</option>
+                    <option value="ready">{t("保持就绪")}</option>
+                  </select>
+                </div>
+              </>
+            )}
+            {tab === "外观" && (
+              <ThemePicker value={draft} onChange={setDraft} />
+            )}
+            {tab === "提醒" && (
+              <>
+                <h3>{t("后台回复提醒")}</h3>
+                <p>{t("窗口不在前台时，AI 回复完成后提醒")}</p>
+                {(["sound", "notifications"] as const).map((key) => (
+                  <label className="setting-row" key={key}>
+                    {t(key === "sound" ? "提示音" : "系统通知")}
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={draft[key]}
+                      onChange={(e) => set(key, e.target.checked)}
+                    />
+                  </label>
+                ))}
+              </>
+            )}
           </div>
-          {draft.reopen === "timeout" && (
-            <div className="setting-row">
-              <label>隐藏多久后新建</label>
-              <span>
-                <input
-                  className="number"
-                  type="number"
-                  min="0.1"
-                  max="168"
-                  step="0.5"
-                  value={draft.timeoutHours}
-                  onChange={(e) => set("timeoutHours", Number(e.target.value))}
-                />{" "}
-                小时
-              </span>
-            </div>
+          {error && (
+            <p role="alert" className="settings-error">
+              {localDetail(error, draft.language)}
+            </p>
           )}
-          <div className="setting-row">
-            <label>
-              后台策略<small>省内存模式空闲 10 分钟后关闭浏览器</small>
-            </label>
-            <select
-              value={draft.memoryMode}
-              onChange={(e) =>
-                set("memoryMode", e.target.value as Settings["memoryMode"])
+          <div className="dialog-actions">
+            <button
+              className="primary"
+              disabled={
+                working ||
+                !draft.hotkey ||
+                !draft.newHotkey ||
+                !Number.isFinite(draft.timeoutHours) ||
+                draft.timeoutHours <= 0
               }
+              onClick={async () => {
+                setError("");
+                try {
+                  await onSave(draft);
+                } catch (e) {
+                  setError(String(e));
+                }
+              }}
             >
-              <option value="eco">省内存</option>
-              <option value="ready">保持就绪</option>
-            </select>
-          </div>
-          <div className="setting-row">
-            <label>外观</label>
-            <select
-              value={draft.theme}
-              onChange={(e) =>
-                set("theme", e.target.value as Settings["theme"])
-              }
-            >
-              <option value="system">跟随系统</option>
-              <option value="light">浅色</option>
-              <option value="dark">深色</option>
-            </select>
+              {t("保存设置")}
+            </button>
           </div>
         </div>
-        {error && (
-          <p role="alert" className="settings-error">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button
-            className="primary"
-            disabled={
-              working ||
-              !draft.hotkey ||
-              !draft.newHotkey ||
-              !Number.isFinite(draft.timeoutHours) ||
-              draft.timeoutHours <= 0
-            }
-            onClick={async () => {
-              setError("");
-              try {
-                await onSave(draft);
-              } catch (e) {
-                setError(String(e));
-              }
-            }}
-          >
-            保存设置
-          </button>
-        </div>
-      </div>
+      </LanguageContext.Provider>
     </div>
   );
 }

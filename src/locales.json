@@ -1,0 +1,1226 @@
+{
+  "草稿": {
+    "en": "Draft",
+    "ja": "下書き",
+    "ko": "초안",
+    "ru": "Черновик",
+    "fr": "Brouillon",
+    "es": "Borrador"
+  },
+  "排队中": {
+    "en": "Queued",
+    "ja": "待機中",
+    "ko": "대기 중",
+    "ru": "В очереди",
+    "fr": "En attente",
+    "es": "En cola"
+  },
+  "上传中": {
+    "en": "Uploading",
+    "ja": "アップロード中",
+    "ko": "업로드 중",
+    "ru": "Загрузка",
+    "fr": "Envoi en cours",
+    "es": "Subiendo"
+  },
+  "正在回答": {
+    "en": "Replying",
+    "ja": "回答中",
+    "ko": "답변 중",
+    "ru": "Отвечает",
+    "fr": "Réponse en cours",
+    "es": "Respondiendo"
+  },
+  "已中断": {
+    "en": "Stopped",
+    "ja": "中断済み",
+    "ko": "중단됨",
+    "ru": "Прервано",
+    "fr": "Interrompu",
+    "es": "Interrumpido"
+  },
+  "待确认": {
+    "en": "Unconfirmed",
+    "ja": "未確認",
+    "ko": "확인 필요",
+    "ru": "Не подтверждено",
+    "fr": "À confirmer",
+    "es": "Sin confirmar"
+  },
+  "未发送": {
+    "en": "Not sent",
+    "ja": "未送信",
+    "ko": "전송 안 됨",
+    "ru": "Не отправлено",
+    "fr": "Non envoyé",
+    "es": "Sin enviar"
+  },
+  "发生错误": {
+    "en": "Error",
+    "ja": "エラー",
+    "ko": "오류",
+    "ru": "Ошибка",
+    "fr": "Erreur",
+    "es": "Error"
+  },
+  "已登录": {
+    "en": "Signed in",
+    "ja": "ログイン済み",
+    "ko": "로그인됨",
+    "ru": "Вход выполнен",
+    "fr": "Connecté",
+    "es": "Sesión iniciada"
+  },
+  "未登录": {
+    "en": "Signed out",
+    "ja": "未ログイン",
+    "ko": "로그아웃됨",
+    "ru": "Вход не выполнен",
+    "fr": "Déconnecté",
+    "es": "Sin sesión"
+  },
+  "请在浏览器完成登录": {
+    "en": "Finish signing in in your browser",
+    "ja": "ブラウザでログインしてください",
+    "ko": "브라우저에서 로그인하세요",
+    "ru": "Завершите вход в браузере",
+    "fr": "Connectez-vous dans le navigateur",
+    "es": "Inicia sesión en el navegador"
+  },
+  "正在检查登录状态": {
+    "en": "Checking sign-in…",
+    "ja": "ログイン状態を確認中…",
+    "ko": "로그인 확인 중…",
+    "ru": "Проверка входа…",
+    "fr": "Vérification…",
+    "es": "Verificando sesión…"
+  },
+  "已暂停": {
+    "en": "Paused",
+    "ja": "一時停止中",
+    "ko": "일시 정지됨",
+    "ru": "Приостановлено",
+    "fr": "En pause",
+    "es": "En pausa"
+  },
+  "登录状态待确认": {
+    "en": "Sign-in not checked",
+    "ja": "ログイン未確認",
+    "ko": "로그인 미확인",
+    "ru": "Вход не проверен",
+    "fr": "Connexion à vérifier",
+    "es": "Sesión sin verificar"
+  },
+  "未连接": {
+    "en": "Offline",
+    "ja": "未接続",
+    "ko": "연결 안 됨",
+    "ru": "Нет соединения",
+    "fr": "Hors ligne",
+    "es": "Sin conexión"
+  },
+  "图片草稿": {
+    "en": "Image draft",
+    "ja": "画像の下書き",
+    "ko": "이미지 초안",
+    "ru": "Черновик с фото",
+    "fr": "Brouillon avec image",
+    "es": "Borrador con imagen"
+  },
+  "图片对话": {
+    "en": "Image chat",
+    "ja": "画像チャット",
+    "ko": "이미지 대화",
+    "ru": "Чат с фото",
+    "fr": "Discussion avec image",
+    "es": "Chat con imagen"
+  },
+  "后台退出": {
+    "en": "Background service stopped",
+    "ja": "バックグラウンド処理が終了しました",
+    "ko": "백그라운드 서비스가 종료되었습니다",
+    "ru": "Фоновая служба остановлена",
+    "fr": "Service en arrière-plan arrêté",
+    "es": "Servicio en segundo plano detenido"
+  },
+  "最多添加 4 张图片": {
+    "en": "Add up to 4 images.",
+    "ja": "画像は4枚まで追加できます。",
+    "ko": "이미지는 최대 4개까지 추가할 수 있습니다.",
+    "ru": "Можно добавить до 4 изображений.",
+    "fr": "Ajoutez jusqu’à 4 images.",
+    "es": "Añade hasta 4 imágenes."
+  },
+  "支持 PNG/JPEG/WebP 图片": {
+    "en": "Choose a PNG, JPEG or WebP image.",
+    "ja": "PNG、JPEG、WebP の画像を選択してください。",
+    "ko": "PNG, JPEG, WebP 이미지를 선택하세요.",
+    "ru": "Выберите файл PNG, JPEG или WebP.",
+    "fr": "Choisissez une image PNG, JPEG ou WebP.",
+    "es": "Elige una imagen PNG, JPEG o WebP."
+  },
+  "单张图片不能超过 10 MiB": {
+    "en": "Each image must be 10 MiB or smaller.",
+    "ja": "画像は1枚あたり10 MiBまでです。",
+    "ko": "이미지당 최대 크기는 10 MiB입니다.",
+    "ru": "Размер изображения до 10 МиБ.",
+    "fr": "10 Mio maximum par image.",
+    "es": "Máximo 10 MiB por imagen."
+  },
+  "这是离线界面预览，请运行桌面版连接供应商。": {
+    "en": "Open the desktop app to connect to a provider.",
+    "ja": "接続するにはデスクトップ版を起動してください。",
+    "ko": "연결하려면 데스크톱 앱을 실행하세요.",
+    "ru": "Для подключения откройте приложение на компьютере.",
+    "fr": "Ouvrez l’application de bureau pour vous connecter.",
+    "es": "Abre la aplicación de escritorio para conectarte."
+  },
+  "界面预览 · 连接供应商请使用桌面版": {
+    "en": "Preview · Connect in the desktop app",
+    "ja": "プレビュー · 接続にはデスクトップ版をご利用ください",
+    "ko": "미리보기 · 데스크톱 앱에서 연결하세요",
+    "ru": "Предпросмотр · Подключение в приложении",
+    "fr": "Aperçu · Connexion dans l’application de bureau",
+    "es": "Vista previa · Conéctate en la aplicación de escritorio"
+  },
+  "已导出到所选位置": {
+    "en": "Export saved",
+    "ja": "エクスポートしました",
+    "ko": "내보내기 완료",
+    "ru": "Экспорт завершён",
+    "fr": "Exportation terminée",
+    "es": "Exportación completada"
+  },
+  "导出对话": {
+    "en": "Export chat",
+    "ja": "チャットをエクスポート",
+    "ko": "대화 내보내기",
+    "ru": "Экспорт чата",
+    "fr": "Exporter la discussion",
+    "es": "Exportar chat"
+  },
+  "新建对话": {
+    "en": "New chat",
+    "ja": "新しいチャット",
+    "ko": "새 대화",
+    "ru": "Новый чат",
+    "fr": "Nouvelle discussion",
+    "es": "Nuevo chat"
+  },
+  "收起窗口": {
+    "en": "Hide window",
+    "ja": "ウィンドウを隠す",
+    "ko": "창 숨기기",
+    "ru": "Скрыть окно",
+    "fr": "Masquer la fenêtre",
+    "es": "Ocultar ventana"
+  },
+  "继续对话": {
+    "en": "Continue chat",
+    "ja": "チャットを続ける",
+    "ko": "대화 계속하기",
+    "ru": "Продолжить чат",
+    "fr": "Continuer la discussion",
+    "es": "Continuar el chat"
+  },
+  "随时一问，即刻开始": {
+    "en": "Ask anytime",
+    "ja": "いつでも気軽に質問",
+    "ko": "언제든 질문하세요",
+    "ru": "Задайте вопрос",
+    "fr": "Posez votre question",
+    "es": "Pregunta cuando quieras"
+  },
+  "提问输入框": {
+    "en": "Message",
+    "ja": "メッセージ入力欄",
+    "ko": "메시지 입력",
+    "ru": "Сообщение",
+    "fr": "Message",
+    "es": "Mensaje"
+  },
+  "继续这个话题…": {
+    "en": "Ask a follow-up…",
+    "ja": "続きを質問…",
+    "ko": "이어서 질문하세요…",
+    "ru": "Продолжить разговор…",
+    "fr": "Poursuivez la discussion…",
+    "es": "Continúa la conversación…"
+  },
+  "有什么想问的？": {
+    "en": "What would you like to ask?",
+    "ja": "何を聞きたいですか？",
+    "ko": "무엇이 궁금하세요?",
+    "ru": "Что вы хотите спросить?",
+    "fr": "Quelle est votre question ?",
+    "es": "¿Qué quieres preguntar?"
+  },
+  "移除图片": {
+    "en": "Remove image",
+    "ja": "画像を削除",
+    "ko": "이미지 삭제",
+    "ru": "Удалить изображение",
+    "fr": "Retirer l’image",
+    "es": "Quitar imagen"
+  },
+  "对应千问官网的思考研究模式": {
+    "en": "Use Qwen’s reasoning mode",
+    "ja": "Qwen の思考モードを使う",
+    "ko": "Qwen 추론 모드 사용",
+    "ru": "Режим рассуждения Qwen",
+    "fr": "Mode de raisonnement de Qwen",
+    "es": "Modo de razonamiento de Qwen"
+  },
+  "对应豆包官网的专家模式": {
+    "en": "Use Doubao’s expert mode",
+    "ja": "Doubao のエキスパートモードを使う",
+    "ko": "Doubao 전문가 모드 사용",
+    "ru": "Экспертный режим Doubao",
+    "fr": "Mode expert de Doubao",
+    "es": "Modo experto de Doubao"
+  },
+  "需要官网提供并能确认思考模式": {
+    "en": "Requires provider support for reasoning",
+    "ja": "思考モードへの対応が必要です",
+    "ko": "서비스의 추론 모드 지원이 필요합니다",
+    "ru": "Нужна поддержка режима рассуждения",
+    "fr": "Nécessite un mode de raisonnement compatible",
+    "es": "Requiere un modo de razonamiento compatible"
+  },
+  "深度思考": {
+    "en": "Deep thinking",
+    "ja": "深い思考",
+    "ko": "심층 사고",
+    "ru": "Глубокий анализ",
+    "fr": "Réflexion approfondie",
+    "es": "Razonamiento"
+  },
+  "添加图片": {
+    "en": "Add image",
+    "ja": "画像を追加",
+    "ko": "이미지 추가",
+    "ru": "Добавить изображение",
+    "fr": "Ajouter une image",
+    "es": "Añadir imagen"
+  },
+  "正在处理": {
+    "en": "Processing",
+    "ja": "処理中",
+    "ko": "처리 중",
+    "ru": "Обработка",
+    "fr": "Traitement",
+    "es": "Procesando"
+  },
+  "发送": {
+    "en": "Send",
+    "ja": "送信",
+    "ko": "전송",
+    "ru": "Отправить",
+    "fr": "Envoyer",
+    "es": "Enviar"
+  },
+  "停止生成": {
+    "en": "Stop generating",
+    "ja": "生成を停止",
+    "ko": "생성 중지",
+    "ru": "Остановить генерацию",
+    "fr": "Arrêter la génération",
+    "es": "Detener generación"
+  },
+  "发送消息": {
+    "en": "Send message",
+    "ja": "メッセージを送信",
+    "ko": "메시지 보내기",
+    "ru": "Отправить сообщение",
+    "fr": "Envoyer le message",
+    "es": "Enviar mensaje"
+  },
+  "请先在右下角登录": {
+    "en": "Sign in at the bottom right first",
+    "ja": "右下からログインしてください",
+    "ko": "오른쪽 아래에서 로그인하세요",
+    "ru": "Войдите в правом нижнем углу",
+    "fr": "Connectez-vous en bas à droite",
+    "es": "Inicia sesión abajo a la derecha"
+  },
+  "最近对话": {
+    "en": "Recent chats",
+    "ja": "最近のチャット",
+    "ko": "최근 대화",
+    "ru": "Недавние чаты",
+    "fr": "Discussions récentes",
+    "es": "Chats recientes"
+  },
+  "新对话": {
+    "en": "New chat",
+    "ja": "新規チャット",
+    "ko": "새 대화",
+    "ru": "Новый чат",
+    "fr": "Nouveau chat",
+    "es": "Nuevo chat"
+  },
+  "灵感从一个问题开始": {
+    "en": "Start with a question",
+    "ja": "質問から始めましょう",
+    "ko": "질문으로 시작하세요",
+    "ru": "Начните с вопроса",
+    "fr": "Commencez par une question",
+    "es": "Empieza con una pregunta"
+  },
+  "你的对话会保存在这里，随时回来继续。": {
+    "en": "Your chats will appear here so you can pick up where you left off.",
+    "ja": "ここに保存したチャットをいつでも再開できます。",
+    "ko": "저장된 대화를 여기에서 이어갈 수 있어요.",
+    "ru": "Здесь можно вернуться к сохранённым чатам.",
+    "fr": "Retrouvez vos discussions ici à tout moment.",
+    "es": "Tus chats se guardarán aquí para que puedas retomarlos."
+  },
+  "关闭提示": {
+    "en": "Dismiss",
+    "ja": "閉じる",
+    "ko": "알림 닫기",
+    "ru": "Закрыть",
+    "fr": "Fermer",
+    "es": "Cerrar"
+  },
+  "关闭动画": {
+    "en": "Stop animation",
+    "ja": "アニメを停止",
+    "ko": "애니메이션 끄기",
+    "ru": "Отключить анимацию",
+    "fr": "Arrêter l’animation",
+    "es": "Detener animación"
+  },
+  "收起": {
+    "en": "Hide",
+    "ja": "隠す",
+    "ko": "숨기기",
+    "ru": "Скрыть",
+    "fr": "Masquer",
+    "es": "Ocultar"
+  },
+  "登录": {
+    "en": "Sign in",
+    "ja": "ログイン",
+    "ko": "로그인",
+    "ru": "Войти",
+    "fr": "Connexion",
+    "es": "Iniciar sesión"
+  },
+  "打开浏览器完成登录或验证": {
+    "en": "Sign in or verify in your browser",
+    "ja": "ブラウザでログインまたは認証",
+    "ko": "브라우저에서 로그인 또는 인증",
+    "ru": "Войти или пройти проверку в браузере",
+    "fr": "Connexion ou vérification dans le navigateur",
+    "es": "Inicia sesión o verifícate en el navegador"
+  },
+  "重新检查": {
+    "en": "Check again",
+    "ja": "再確認",
+    "ko": "다시 확인",
+    "ru": "Проверить",
+    "fr": "Revérifier",
+    "es": "Verificar"
+  },
+  "设置": {
+    "en": "Settings",
+    "ja": "設定",
+    "ko": "설정",
+    "ru": "Настройки",
+    "fr": "Paramètres",
+    "es": "Ajustes"
+  },
+  "设置已保存": {
+    "en": "Settings saved",
+    "ja": "設定を保存しました",
+    "ko": "설정이 저장되었습니다",
+    "ru": "Настройки сохранены",
+    "fr": "Paramètres enregistrés",
+    "es": "Ajustes guardados"
+  },
+  "分享这段对话": {
+    "en": "Share this chat",
+    "ja": "チャットを共有",
+    "ko": "대화 공유",
+    "ru": "Поделиться чатом",
+    "fr": "Partager la discussion",
+    "es": "Compartir este chat"
+  },
+  "让一个好问题，走得更远。": {
+    "en": "Choose an export format.",
+    "ja": "形式を選んでください。",
+    "ko": "내보낼 형식을 선택하세요.",
+    "ru": "Выберите формат экспорта.",
+    "fr": "Choisissez un format d’exportation.",
+    "es": "Elige un formato de exportación."
+  },
+  "包含思考过程": {
+    "en": "Include reasoning",
+    "ja": "思考過程を含める",
+    "ko": "사고 과정 포함",
+    "ru": "Включить рассуждения",
+    "fr": "Inclure le raisonnement",
+    "es": "Incluir razonamiento"
+  },
+  "保留原文和附件": {
+    "en": "Original text and attachments",
+    "ja": "原文と添付ファイル",
+    "ko": "원문과 첨부 파일",
+    "ru": "Текст и вложения",
+    "fr": "Texte et pièces jointes",
+    "es": "Texto y archivos adjuntos"
+  },
+  "阅读版 PDF": {
+    "en": "PDF document",
+    "ja": "閲覧用 PDF",
+    "ko": "PDF 문서",
+    "ru": "Документ PDF",
+    "fr": "Document PDF",
+    "es": "Documento PDF"
+  },
+  "A4 排版 · 公式与代码": {
+    "en": "A4 · Math and code",
+    "ja": "A4 · 数式とコード",
+    "ko": "A4 · 수식 및 코드",
+    "ru": "A4 · Формулы и код",
+    "fr": "A4 · Formules et code",
+    "es": "A4 · Fórmulas y código"
+  },
+  "偏好设置": {
+    "en": "Preferences",
+    "ja": "環境設定",
+    "ko": "환경설정",
+    "ru": "Настройки",
+    "fr": "Préférences",
+    "es": "Preferencias"
+  },
+  "关闭设置": {
+    "en": "Close settings",
+    "ja": "設定を閉じる",
+    "ko": "설정 닫기",
+    "ru": "Закрыть настройки",
+    "fr": "Fermer les paramètres",
+    "es": "Cerrar ajustes"
+  },
+  "唤起快捷键": {
+    "en": "Show or hide window",
+    "ja": "表示・非表示のショートカット",
+    "ko": "창 표시 및 숨기기",
+    "ru": "Показать или скрыть",
+    "fr": "Afficher ou masquer",
+    "es": "Mostrar u ocultar"
+  },
+  "在任意应用中呼出 QuickAskAI": {
+    "en": "Open QuickAskAI from any app",
+    "ja": "どのアプリからでも起動",
+    "ko": "모든 앱에서 QuickAskAI 열기",
+    "ru": "Из любого приложения",
+    "fr": "Depuis n’importe quelle application",
+    "es": "Desde cualquier aplicación"
+  },
+  "新建对话快捷键": {
+    "en": "New chat shortcut",
+    "ja": "新規チャットのショートカット",
+    "ko": "새 대화 단축키",
+    "ru": "Клавиши нового чата",
+    "fr": "Raccourci de discussion",
+    "es": "Atajo de nuevo chat"
+  },
+  "再次唤起时": {
+    "en": "When reopened",
+    "ja": "再表示時",
+    "ko": "다시 열 때",
+    "ru": "При открытии",
+    "fr": "À la réouverture",
+    "es": "Al volver a abrir"
+  },
+  "超过指定时间后新建": {
+    "en": "New chat after a delay",
+    "ja": "一定時間後に新規チャット",
+    "ko": "일정 시간 후 새 대화",
+    "ru": "Новый чат через заданное время",
+    "fr": "Nouvelle discussion après un délai",
+    "es": "Nuevo chat tras un intervalo"
+  },
+  "始终恢复现场": {
+    "en": "Resume last chat",
+    "ja": "前回のチャットを再開",
+    "ko": "마지막 대화 계속",
+    "ru": "Продолжить последний чат",
+    "fr": "Reprendre la discussion",
+    "es": "Retomar último chat"
+  },
+  "始终进入新对话": {
+    "en": "Always start a new chat",
+    "ja": "常に新規チャット",
+    "ko": "항상 새 대화 시작",
+    "ru": "Всегда новый чат",
+    "fr": "Toujours une nouvelle discussion",
+    "es": "Siempre un chat nuevo"
+  },
+  "隐藏多久后新建": {
+    "en": "Start a new chat after",
+    "ja": "非表示からの経過時間",
+    "ko": "숨긴 후 새 대화 시작",
+    "ru": "Новый чат после",
+    "fr": "Délai avant la nouvelle discussion",
+    "es": "Abrir un nuevo chat tras"
+  },
+  "小时": {
+    "en": "hours",
+    "ja": "時間",
+    "ko": "시간",
+    "ru": "ч",
+    "fr": "h",
+    "es": "h"
+  },
+  "后台策略": {
+    "en": "Background activity",
+    "ja": "バックグラウンド動作",
+    "ko": "백그라운드 동작",
+    "ru": "Фоновая работа",
+    "fr": "Activité en arrière-plan",
+    "es": "Actividad en segundo plano"
+  },
+  "省内存模式空闲 10 分钟后关闭浏览器": {
+    "en": "Memory saver closes the browser after 10 idle minutes.",
+    "ja": "省メモリ時は10分間操作がないとブラウザを閉じます。",
+    "ko": "메모리 절약 모드에서는 10분간 유휴 시 브라우저를 닫습니다.",
+    "ru": "В режиме экономии браузер закрывается через 10 минут простоя.",
+    "fr": "En mode économie, le navigateur se ferme après 10 min d’inactivité.",
+    "es": "El ahorro de memoria cierra el navegador tras 10 min de inactividad."
+  },
+  "省内存": {
+    "en": "Memory saver",
+    "ja": "省メモリ",
+    "ko": "메모리 절약",
+    "ru": "Экономить память",
+    "fr": "Économiser la mémoire",
+    "es": "Ahorrar memoria"
+  },
+  "保持就绪": {
+    "en": "Keep ready",
+    "ja": "常に待機",
+    "ko": "항상 준비",
+    "ru": "Всегда наготове",
+    "fr": "Garder actif",
+    "es": "Mantener activo"
+  },
+  "外观": {
+    "en": "Appearance",
+    "ja": "外観",
+    "ko": "외관",
+    "ru": "Оформление",
+    "fr": "Apparence",
+    "es": "Apariencia"
+  },
+  "跟随系统": {
+    "en": "System",
+    "ja": "システムに合わせる",
+    "ko": "시스템 설정",
+    "ru": "Как в системе",
+    "fr": "Système",
+    "es": "Sistema"
+  },
+  "浅色": {
+    "en": "Light",
+    "ja": "ライト",
+    "ko": "라이트",
+    "ru": "Светлая",
+    "fr": "Clair",
+    "es": "Claro"
+  },
+  "深色": {
+    "en": "Dark",
+    "ja": "ダーク",
+    "ko": "다크",
+    "ru": "Тёмная",
+    "fr": "Sombre",
+    "es": "Oscuro"
+  },
+  "保存设置": {
+    "en": "Save settings",
+    "ja": "設定を保存",
+    "ko": "설정 저장",
+    "ru": "Сохранить",
+    "fr": "Enregistrer",
+    "es": "Guardar ajustes"
+  },
+  "正在准备阅读视图…": {
+    "en": "Preparing view…",
+    "ja": "表示を準備中…",
+    "ko": "화면 준비 중…",
+    "ru": "Загрузка…",
+    "fr": "Chargement…",
+    "es": "Cargando…"
+  },
+  "回到底部": {
+    "en": "Back to bottom",
+    "ja": "一番下へ",
+    "ko": "맨 아래로",
+    "ru": "Вниз",
+    "fr": "Tout en bas",
+    "es": "Ir al final"
+  },
+  "你的消息": {
+    "en": "Your message",
+    "ja": "あなたのメッセージ",
+    "ko": "내 메시지",
+    "ru": "Ваше сообщение",
+    "fr": "Votre message",
+    "es": "Tu mensaje"
+  },
+  "{provider}的回复": {
+    "en": "Reply from {provider}",
+    "ja": "{provider} の回答",
+    "ko": "{provider}의 답변",
+    "ru": "Ответ от {provider}",
+    "fr": "Réponse de {provider}",
+    "es": "Respuesta de {provider}"
+  },
+  "正在生成": {
+    "en": "Generating",
+    "ja": "生成中",
+    "ko": "생성 중",
+    "ru": "Генерация",
+    "fr": "Génération en cours",
+    "es": "Generando"
+  },
+  "正在思考…": {
+    "en": "Thinking…",
+    "ja": "思考中…",
+    "ko": "생각 중…",
+    "ru": "Обдумываю…",
+    "fr": "Réflexion…",
+    "es": "Pensando…"
+  },
+  "思考过程": {
+    "en": "Reasoning",
+    "ja": "思考過程",
+    "ko": "사고 과정",
+    "ru": "Рассуждение",
+    "fr": "Raisonnement",
+    "es": "Razonamiento"
+  },
+  "等待回复": {
+    "en": "Waiting for reply",
+    "ja": "回答待ち",
+    "ko": "답변 대기 중",
+    "ru": "Ожидание ответа",
+    "fr": "En attente de réponse",
+    "es": "Esperando respuesta"
+  },
+  "发送中": {
+    "en": "Sending",
+    "ja": "送信中",
+    "ko": "전송 중",
+    "ru": "Отправка",
+    "fr": "Envoi",
+    "es": "Enviando"
+  },
+  "该历史消息未记录时间": {
+    "en": "Time unavailable",
+    "ja": "時刻の記録がありません",
+    "ko": "시간 기록 없음",
+    "ru": "Время неизвестно",
+    "fr": "Heure indisponible",
+    "es": "Hora no disponible"
+  },
+  "消息时间": {
+    "en": "Message time",
+    "ja": "メッセージ時刻",
+    "ko": "메시지 시간",
+    "ru": "Время сообщения",
+    "fr": "Heure du message",
+    "es": "Hora del mensaje"
+  },
+  "已复制": {
+    "en": "Copied",
+    "ja": "コピーしました",
+    "ko": "복사됨",
+    "ru": "Скопировано",
+    "fr": "Copié",
+    "es": "Copiado"
+  },
+  "复制失败，点击重试": {
+    "en": "Copy failed. Click to retry.",
+    "ja": "コピーに失敗しました。クリックして再試行",
+    "ko": "복사 실패. 클릭하여 다시 시도",
+    "ru": "Ошибка копирования. Повторить",
+    "fr": "Échec de la copie. Réessayer",
+    "es": "Error al copiar. Haz clic para reintentar"
+  },
+  "已复制到剪贴板": {
+    "en": "Copied to clipboard",
+    "ja": "クリップボードにコピーしました",
+    "ko": "클립보드에 복사됨",
+    "ru": "Скопировано в буфер обмена",
+    "fr": "Copié dans le presse-papiers",
+    "es": "Copiado al portapapeles"
+  },
+  "复制失败，请重试": {
+    "en": "Copy failed. Try again.",
+    "ja": "もう一度コピーしてください",
+    "ko": "다시 복사하세요",
+    "ru": "Не удалось скопировать. Повторите попытку.",
+    "fr": "Échec de la copie. Réessayez.",
+    "es": "No se pudo copiar. Vuelve a intentarlo."
+  },
+  "复制消息": {
+    "en": "Copy message",
+    "ja": "メッセージをコピー",
+    "ko": "메시지 복사",
+    "ru": "Копировать сообщение",
+    "fr": "Copier le message",
+    "es": "Copiar mensaje"
+  },
+  "复制首张图片": {
+    "en": "Copy first image",
+    "ja": "最初の画像をコピー",
+    "ko": "첫 이미지 복사",
+    "ru": "Копировать первое изображение",
+    "fr": "Copier la première image",
+    "es": "Copiar primera imagen"
+  },
+  "复制图片": {
+    "en": "Copy image",
+    "ja": "画像をコピー",
+    "ko": "이미지 복사",
+    "ru": "Копировать изображение",
+    "fr": "Copier l’image",
+    "es": "Copiar imagen"
+  },
+  "暂无可复制内容": {
+    "en": "Nothing to copy",
+    "ja": "コピーする内容がありません",
+    "ko": "복사할 내용 없음",
+    "ru": "Нечего копировать",
+    "fr": "Rien à copier",
+    "es": "Nada que copiar"
+  },
+  "关闭失败，请重试": {
+    "en": "Could not close. Try again.",
+    "ja": "閉じられません。再試行してください。",
+    "ko": "닫지 못했습니다. 다시 시도하세요.",
+    "ru": "Не удалось закрыть. Повторите попытку.",
+    "fr": "Impossible de fermer. Réessayez.",
+    "es": "No se pudo cerrar. Vuelve a intentarlo."
+  },
+  "关闭引用预览": {
+    "en": "Close source preview",
+    "ja": "引用元のプレビューを閉じる",
+    "ko": "출처 미리보기 닫기",
+    "ru": "Закрыть просмотр источника",
+    "fr": "Fermer l’aperçu de la source",
+    "es": "Cerrar vista previa"
+  },
+  "无法打开链接，请重试": {
+    "en": "Could not open link. Try again.",
+    "ja": "リンクを開けません。再試行してください。",
+    "ko": "링크를 열 수 없습니다. 다시 시도하세요.",
+    "ru": "Не удалось открыть ссылку. Повторите попытку.",
+    "fr": "Impossible d’ouvrir le lien. Réessayez.",
+    "es": "No se pudo abrir el enlace. Vuelve a intentarlo."
+  },
+  "引用": {
+    "en": "Source",
+    "ja": "出典",
+    "ko": "출처",
+    "ru": "Источник",
+    "fr": "Source",
+    "es": "Fuente"
+  },
+  "按下组合键…": {
+    "en": "Press keys…",
+    "ja": "キーを押す…",
+    "ko": "키 누르기…",
+    "ru": "Нажмите клавиши…",
+    "fr": "Appuyez sur les touches…",
+    "es": "Pulsa las teclas…"
+  },
+  "按 Esc 取消录制": {
+    "en": "Esc to cancel",
+    "ja": "Esc でキャンセル",
+    "ko": "Esc로 취소",
+    "ru": "Esc для отмены",
+    "fr": "Échap pour annuler",
+    "es": "Esc para cancelar"
+  },
+  "点击后直接按组合键": {
+    "en": "Click and press a shortcut",
+    "ja": "クリックしてキーを押す",
+    "ko": "클릭 후 단축키 입력",
+    "ru": "Нажмите и введите сочетание",
+    "fr": "Cliquez et tapez le raccourci",
+    "es": "Haz clic y pulsa el atajo"
+  },
+  "语言": {
+    "en": "Language",
+    "ja": "言語",
+    "ko": "언어",
+    "ru": "Язык",
+    "fr": "Langue",
+    "es": "Idioma"
+  },
+  "主题": {
+    "en": "Theme",
+    "ja": "テーマ",
+    "ko": "테마",
+    "ru": "Тема",
+    "fr": "Thème",
+    "es": "Tema"
+  },
+  "静态": {
+    "en": "Static",
+    "ja": "静止画",
+    "ko": "정적",
+    "ru": "Статичная",
+    "fr": "Statique",
+    "es": "Estático"
+  },
+  "动态": {
+    "en": "Animated",
+    "ja": "アニメーション",
+    "ko": "동적",
+    "ru": "Анимированная",
+    "fr": "Animé",
+    "es": "Animado"
+  },
+  "对话动效": {
+    "en": "Chat effects",
+    "ja": "会話エフェクト",
+    "ko": "대화 효과",
+    "ru": "Эффекты чата",
+    "fr": "Effets de discussion",
+    "es": "Efectos del chat"
+  },
+  "根据天气和节日自动播放": {
+    "en": "Play for weather and holidays",
+    "ja": "天気や祝日に合わせて表示",
+    "ko": "날씨와 기념일에 따라 재생",
+    "ru": "По погоде и праздникам",
+    "fr": "Selon la météo et les fêtes",
+    "es": "Según el tiempo y las fiestas"
+  },
+  "提示音": {
+    "en": "Sound",
+    "ja": "通知音",
+    "ko": "알림음",
+    "ru": "Звук",
+    "fr": "Son",
+    "es": "Sonido"
+  },
+  "系统通知": {
+    "en": "System notifications",
+    "ja": "システム通知",
+    "ko": "시스템 알림",
+    "ru": "Системные уведомления",
+    "fr": "Notifications système",
+    "es": "Notificaciones del sistema"
+  },
+  "后台回复提醒": {
+    "en": "Background alerts",
+    "ja": "バックグラウンド通知",
+    "ko": "백그라운드 알림",
+    "ru": "Фоновые уведомления",
+    "fr": "Alertes en arrière-plan",
+    "es": "Avisos en segundo plano"
+  },
+  "窗口不在前台时，AI 回复完成后提醒": {
+    "en": "When a reply is ready and the window is in the background",
+    "ja": "ウィンドウが背面にあるとき、回答が完了したら通知",
+    "ko": "창이 백그라운드에 있을 때 답변 완료 알림",
+    "ru": "Когда ответ готов, а окно неактивно",
+    "fr": "Quand une réponse est prête et que la fenêtre est en arrière-plan",
+    "es": "Cuando llegue una respuesta y la ventana esté en segundo plano"
+  },
+  "回复已完成": {
+    "en": "Your reply is ready",
+    "ja": "回答が届きました",
+    "ko": "답변이 도착했습니다",
+    "ru": "Ответ готов",
+    "fr": "Votre réponse est prête",
+    "es": "Tu respuesta está lista"
+  },
+  "打开 QuickAskAI": {
+    "en": "Open QuickAskAI",
+    "ja": "QuickAskAI を開く",
+    "ko": "QuickAskAI 열기",
+    "ru": "Открыть QuickAskAI",
+    "fr": "Ouvrir QuickAskAI",
+    "es": "Abrir QuickAskAI"
+  },
+  "退出": {
+    "en": "Quit",
+    "ja": "終了",
+    "ko": "종료",
+    "ru": "Выйти",
+    "fr": "Quitter",
+    "es": "Salir"
+  },
+  "千问": {
+    "en": "Qwen",
+    "ja": "Qwen",
+    "ko": "Qwen",
+    "ru": "Qwen",
+    "fr": "Qwen",
+    "es": "Qwen"
+  },
+  "豆包": {
+    "en": "Doubao",
+    "ja": "Doubao",
+    "ko": "Doubao",
+    "ru": "Doubao",
+    "fr": "Doubao",
+    "es": "Doubao"
+  },
+  "晴天": {
+    "en": "Sunlight",
+    "ja": "晴れ",
+    "ko": "맑음",
+    "ru": "Солнце",
+    "fr": "Soleil",
+    "es": "Soleado"
+  },
+  "晴夜": {
+    "en": "Starry night",
+    "ja": "星空",
+    "ko": "별밤",
+    "ru": "Звёздная ночь",
+    "fr": "Nuit étoilée",
+    "es": "Noche estrellada"
+  },
+  "多云": {
+    "en": "Clouds",
+    "ja": "雲",
+    "ko": "구름",
+    "ru": "Облака",
+    "fr": "Nuages",
+    "es": "Nubes"
+  },
+  "阴天": {
+    "en": "Overcast",
+    "ja": "曇り",
+    "ko": "흐림",
+    "ru": "Пасмурно",
+    "fr": "Ciel couvert",
+    "es": "Nublado"
+  },
+  "薄雾": {
+    "en": "Mist",
+    "ja": "霧",
+    "ko": "안개",
+    "ru": "Туман",
+    "fr": "Brume",
+    "es": "Niebla"
+  },
+  "清风": {
+    "en": "Breeze",
+    "ja": "そよ風",
+    "ko": "산들바람",
+    "ru": "Бриз",
+    "fr": "Brise",
+    "es": "Brisa"
+  },
+  "小雨": {
+    "en": "Light rain",
+    "ja": "小雨",
+    "ko": "가랑비",
+    "ru": "Небольшой дождь",
+    "fr": "Pluie fine",
+    "es": "Lluvia suave"
+  },
+  "大雨": {
+    "en": "Downpour",
+    "ja": "大雨",
+    "ko": "폭우",
+    "ru": "Ливень",
+    "fr": "Averse",
+    "es": "Aguacero"
+  },
+  "雷雨": {
+    "en": "Thunderstorm",
+    "ja": "雷雨",
+    "ko": "뇌우",
+    "ru": "Гроза",
+    "fr": "Orage",
+    "es": "Tormenta"
+  },
+  "飘雪": {
+    "en": "Snowfall",
+    "ja": "雪",
+    "ko": "눈",
+    "ru": "Снегопад",
+    "fr": "Neige",
+    "es": "Nevada"
+  },
+  "圣诞节": {
+    "en": "Christmas",
+    "ja": "クリスマス",
+    "ko": "크리스마스",
+    "ru": "Рождество",
+    "fr": "Noël",
+    "es": "Navidad"
+  },
+  "元旦": {
+    "en": "New Year",
+    "ja": "元日",
+    "ko": "새해",
+    "ru": "Новый год",
+    "fr": "Nouvel An",
+    "es": "Año Nuevo"
+  },
+  "春节": {
+    "en": "Lunar New Year",
+    "ja": "春節",
+    "ko": "설날",
+    "ru": "Китайский Новый год",
+    "fr": "Nouvel An lunaire",
+    "es": "Año Nuevo lunar"
+  },
+  "我": {
+    "en": "You",
+    "ja": "自分",
+    "ko": "나",
+    "ru": "Вы",
+    "fr": "Vous",
+    "es": "Tú"
+  },
+  "附件": {
+    "en": "Attachment",
+    "ja": "添付ファイル",
+    "ko": "첨부 파일",
+    "ru": "Вложение",
+    "fr": "Pièce jointe",
+    "es": "Adjunto"
+  },
+  "引用预览": {
+    "en": "Source preview",
+    "ja": "出典プレビュー",
+    "ko": "출처 미리보기",
+    "ru": "Просмотр источника",
+    "fr": "Aperçu de la source",
+    "es": "Vista previa de la fuente"
+  },
+  "官网发送入口未就绪，先前这次发送未能完成。": {
+    "en": "The website was not ready. Your message wasn’t sent.",
+    "ja": "サイトの準備が整わず、送信できませんでした。",
+    "ko": "웹사이트가 준비되지 않아 전송하지 못했습니다.",
+    "ru": "Сайт не готов. Сообщение не отправлено.",
+    "fr": "Le site n’était pas prêt. Message non envoyé.",
+    "es": "El sitio no estaba listo. Mensaje sin enviar."
+  },
+  "请先登录或完成验证。": {
+    "en": "Sign in or complete verification first.",
+    "ja": "ログインまたは認証を完了してください。",
+    "ko": "로그인하거나 인증을 완료하세요.",
+    "ru": "Войдите или пройдите проверку.",
+    "fr": "Connectez-vous ou terminez la vérification.",
+    "es": "Inicia sesión o completa la verificación."
+  },
+  "请先下载并安装 Google Chrome，再重试。": {
+    "en": "Install Google Chrome and try again.",
+    "ja": "Google Chrome をインストールして再試行してください。",
+    "ko": "Google Chrome을 설치하고 다시 시도하세요.",
+    "ru": "Установите Google Chrome и повторите попытку.",
+    "fr": "Installez Google Chrome et réessayez.",
+    "es": "Instala Google Chrome y vuelve a intentarlo."
+  },
+  "图片上传失败，请重试。": {
+    "en": "Image upload failed. Try again.",
+    "ja": "画像の送信に失敗しました。再試行してください。",
+    "ko": "이미지 업로드에 실패했습니다. 다시 시도하세요.",
+    "ru": "Ошибка загрузки изображения. Повторите попытку.",
+    "fr": "Échec du transfert de l’image. Réessayez.",
+    "es": "Error al subir la imagen. Vuelve a intentarlo."
+  },
+  "已从官网同步回复。": {
+    "en": "Reply synced from the website.",
+    "ja": "サイトから回答を同期しました。",
+    "ko": "웹사이트에서 답변을 동기화했습니다.",
+    "ru": "Ответ синхронизирован с сайтом.",
+    "fr": "Réponse synchronisée depuis le site.",
+    "es": "Respuesta sincronizada con el sitio."
+  },
+  "快捷键不可用，请换一个组合键。": {
+    "en": "Shortcut unavailable. Try another combination.",
+    "ja": "このキーは使用できません。別の組み合わせを選んでください。",
+    "ko": "다른 단축키를 사용하세요.",
+    "ru": "Выберите другое сочетание клавиш.",
+    "fr": "Choisissez un autre raccourci.",
+    "es": "Elige otro atajo."
+  },
+  "请等待当前操作结束。": {
+    "en": "Wait for the current action to finish.",
+    "ja": "処理が終わるまでお待ちください。",
+    "ko": "현재 작업이 끝날 때까지 기다리세요.",
+    "ru": "Дождитесь завершения операции.",
+    "fr": "Attendez la fin de l’opération.",
+    "es": "Espera a que termine la operación."
+  },
+  "请检查官网的访问限制。": {
+    "en": "Check access restrictions on the provider’s website.",
+    "ja": "サイトでアクセス制限をご確認ください。",
+    "ko": "서비스 웹사이트에서 접근 제한을 확인하세요.",
+    "ru": "Проверьте ограничения доступа на сайте.",
+    "fr": "Vérifiez les restrictions d’accès sur le site.",
+    "es": "Comprueba las restricciones de acceso en el sitio."
+  },
+  "已停止生成": {
+    "en": "Generation stopped",
+    "ja": "生成を停止しました",
+    "ko": "생성 중지됨",
+    "ru": "Генерация остановлена",
+    "fr": "Génération arrêtée",
+    "es": "Generación detenida"
+  },
+  "请到官网核对发送状态。": {
+    "en": "Check delivery on the provider’s website.",
+    "ja": "サイトで送信状況をご確認ください。",
+    "ko": "웹사이트에서 전송 상태를 확인하세요.",
+    "ru": "Проверьте отправку на сайте.",
+    "fr": "Vérifiez l’envoi sur le site.",
+    "es": "Comprueba el envío en el sitio."
+  },
+  "登录窗口已关闭。": {
+    "en": "Sign-in window closed.",
+    "ja": "ログイン画面を閉じました。",
+    "ko": "로그인 창이 닫혔습니다.",
+    "ru": "Окно входа закрыто.",
+    "fr": "Fenêtre de connexion fermée.",
+    "es": "Ventana de inicio de sesión cerrada."
+  },
+  "官网暂时无法连接，请重试。": {
+    "en": "Couldn’t connect to the website. Try again.",
+    "ja": "サイトに接続できません。再試行してください。",
+    "ko": "사이트에 연결할 수 없습니다. 다시 시도하세요.",
+    "ru": "Нет подключения к сайту. Повторите попытку.",
+    "fr": "Connexion impossible. Réessayez.",
+    "es": "No se pudo conectar. Vuelve a intentarlo."
+  },
+  "快捷键": {
+    "en": "Shortcuts",
+    "ja": "ショートカット",
+    "ko": "단축키",
+    "ru": "Сочетания клавиш",
+    "fr": "Raccourcis",
+    "es": "Atajos"
+  },
+  "常规": {
+    "en": "General",
+    "ja": "一般",
+    "ko": "일반",
+    "ru": "Общие",
+    "fr": "Général",
+    "es": "General"
+  },
+  "提醒": {
+    "en": "Alerts",
+    "ja": "通知",
+    "ko": "알림",
+    "ru": "Уведомления",
+    "fr": "Alertes",
+    "es": "Avisos"
+  }
+}

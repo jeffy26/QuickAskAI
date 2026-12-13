@@ -60,7 +60,11 @@ async function command(method, params = {}) {
       await runner.cancel(params.requestId);
       return {};
     case "export":
-      return exportChat({ ...params, browserPath: settings.browserPath });
+      return exportChat({
+        ...params,
+        browserPath: settings.browserPath,
+        language: settings.language,
+      });
     case "shutdown":
       runner.queue.length = 0;
       if (runner.running) await runner.cancel(runner.running.requestId);

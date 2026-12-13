@@ -41,7 +41,10 @@ const browser = await chromium.launch({
   headless: true,
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 744, height: 640 } });
+  const page = await browser.newPage({
+    locale: "zh-CN",
+    viewport: { width: 744, height: 640 },
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://127.0.0.1:1424/.artifacts/messages.html");
@@ -183,6 +186,7 @@ try {
   );
   assert.equal(await page.locator(".reasoning[open]").count(), 1);
   const preview = await browser.newPage({
+    locale: "zh-CN",
     viewport: { width: 900, height: 50 },
   });
   await preview.goto(

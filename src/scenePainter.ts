@@ -3,7 +3,7 @@ import type { Scene } from "./sceneIntent";
 type Brush = CanvasRenderingContext2D;
 const turn = 2 * Math.PI;
 // Zenith, horizon, lower sky and the dark theme equivalents.
-const skies: Record<Scene["kind"], string[]> = {
+export const skies: Record<Scene["kind"], string[]> = {
   sunny: ["#9ed6fa", "#fffdf2", "#ffe8b5", "#234868", "#2a3647", "#504334"],
   night: ["#929ed3", "#e8edff", "#c0cfec", "#0e1738", "#1a294e", "#35416a"],
   cloudy: ["#a7cfee", "#f3f9ff", "#c8e1f1", "#29455b", "#243545", "#324b62"],

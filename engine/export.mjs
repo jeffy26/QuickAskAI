@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
 import { join, dirname, basename } from "node:path";
 import { chromium } from "playwright-core";
 import { resolveBrowser } from "./browser-discovery.mjs";
+import translations from "../src/locales.json" with { type: "json" };
 export const escape = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -58,26 +59,29 @@ export async function exportChat({
   format,
   includeReasoning,
   browserPath,
+  language = "zh",
 }) {
-  const providerName =
+  const t = (key) => translations[key]?.[language] ?? key;
+  const providerName = t(
     { deepseek: "DeepSeek", qianwen: "千问", doubao: "豆包" }[
       conversation.provider
-    ] || conversation.provider;
+    ] || conversation.provider,
+  );
   await mkdir(dirname(path), { recursive: true });
   const messages = conversation.messages.filter(
     (m) => m.role === "user" || m.content || m.reasoning || m.reasoningTitle,
   );
   if (format === "md") {
     const assets = path.replace(/\.md$/i, "") + "_assets";
-    let output = `# ${conversation.title}\n\n${new Date().toLocaleString("zh-CN")} · ${providerName}\n\n`;
+    let output = `# ${conversation.title}\n\n${new Date().toLocaleString(language)} · ${providerName}\n\n`;
     for (const m of messages) {
-      output += `## ${m.role === "user" ? "我" : providerName}\n\n${m.content}\n\n`;
+      output += `## ${m.role === "user" ? t("我") : providerName}\n\n${m.content}\n\n`;
       if (includeReasoning && (m.reasoning || m.reasoningTitle))
-        output += `<details><summary>${escape(m.reasoningTitle || "思考过程")}</summary>\n\n${m.reasoning || ""}\n\n</details>\n\n`;
+        output += `<details><summary>${escape(m.reasoningTitle || t("思考过程"))}</summary>\n\n${m.reasoning || ""}\n\n</details>\n\n`;
       for (const a of m.attachments || []) {
         await mkdir(assets, { recursive: true });
         await copyFile(a.path, join(assets, basename(a.path)));
-        output += `![附件](${encodeURIComponent(basename(assets))}/${encodeURIComponent(basename(a.path))})\n\n`;
+        output += `![${t("附件")}](${encodeURIComponent(basename(assets))}/${encodeURIComponent(basename(a.path))})\n\n`;
       }
     }
     await writeFile(path, output);
@@ -87,8 +91,8 @@ export async function exportChat({
   for (const m of messages) {
     let images = "";
     for (const a of m.attachments || [])
-      images += `<img alt="附件" src="data:${a.mime};base64,${(await readFile(a.path)).toString("base64")}">`;
-    body += `<section><div class="role">${m.role === "user" ? "YOU" : providerName}</div>${images}${await md.parse(m.content)}${includeReasoning && (m.reasoning || m.reasoningTitle) ? `<aside>${m.reasoningTitle ? `<p>${escape(m.reasoningTitle)}</p>` : ""}${await md.parse(m.reasoning || "")}</aside>` : ""}</section>`;
+      images += `<img alt="${t("附件")}" src="data:${a.mime};base64,${(await readFile(a.path)).toString("base64")}">`;
+    body += `<section><div class="role">${m.role === "user" ? t("我") : providerName}</div>${images}${await md.parse(m.content)}${includeReasoning && (m.reasoning || m.reasoningTitle) ? `<aside>${m.reasoningTitle ? `<p>${escape(m.reasoningTitle)}</p>` : ""}${await md.parse(m.reasoning || "")}</aside>` : ""}</section>`;
   }
   const cssUrl = new URL("./katex.min.css", import.meta.resolve("katex"));
   let katexCss = await readFile(cssUrl, "utf8");
@@ -104,7 +108,7 @@ export async function exportChat({
       `url(data:${mime};base64,${data.toString("base64")})`,
     );
   }
-  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"><style>${katexCss}\n@page{size:A4;margin:19mm}body{font:14px/1.85 'Segoe UI','Microsoft YaHei',sans-serif;color:#25324a}h1{font-size:28px;letter-spacing:-1px}header{border-bottom:2px solid #5770db;padding-bottom:18px}small,.role{color:#66758a}.role{font-size:11px;letter-spacing:2px;margin-bottom:10px}section{padding:22px 0;border-bottom:1px solid #e5e8ef}pre{background:#f4f6fa;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}code{font-family:Consolas,monospace;font-size:12px}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #dce1ea;padding:7px;overflow-wrap:anywhere}img{max-width:100%;max-height:500px}h1,h2,h3,.role{break-after:avoid}a{color:#4561bf}aside{border-left:3px solid #ccd4ec;padding-left:15px;color:#66758a}.katex-display{overflow-wrap:anywhere}</style><header><small>QUICKASKAI / CONVERSATION</small><h1>${escape(conversation.title)}</h1><small>${providerName} · ${escape(new Date().toLocaleString("zh-CN"))}</small></header>${body}`;
+  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"><style>${katexCss}\n@page{size:A4;margin:19mm}body{font:14px/1.85 'Segoe UI','Microsoft YaHei',sans-serif;color:#25324a}h1{font-size:28px;letter-spacing:-1px}header{border-bottom:2px solid #5770db;padding-bottom:18px}small,.role{color:#66758a}.role{font-size:11px;letter-spacing:2px;margin-bottom:10px}section{padding:22px 0;border-bottom:1px solid #e5e8ef}pre{background:#f4f6fa;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}code{font-family:Consolas,monospace;font-size:12px}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid #dce1ea;padding:7px;overflow-wrap:anywhere}img{max-width:100%;max-height:500px}h1,h2,h3,.role{break-after:avoid}a{color:#4561bf}aside{border-left:3px solid #ccd4ec;padding-left:15px;color:#66758a}.katex-display{overflow-wrap:anywhere}</style><header><small>QuickAskAI</small><h1>${escape(conversation.title)}</h1><small>${providerName} · ${escape(new Date().toLocaleString(language))}</small></header>${body}`;
   const { path: executablePath } = resolveBrowser(browserPath);
   const browser = await chromium.launch({ executablePath, headless: true });
   try {

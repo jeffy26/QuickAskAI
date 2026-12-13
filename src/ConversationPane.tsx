@@ -14,12 +14,16 @@ import {
 import { Virtuoso } from "react-virtuoso";
 import { ArrowDown } from "lucide-react";
 import type { Message, Provider } from "./types";
+import { useTranslation } from "./i18n";
 const MessageCard = lazy(() => import("./MessageCard"));
 type CardProps = ComponentProps<typeof MessageCard>;
 
 function ConversationMessage(props: CardProps) {
+  const t = useTranslation();
   return (
-    <Suspense fallback={<div className="message-note">正在准备阅读视图…</div>}>
+    <Suspense
+      fallback={<div className="message-note">{t("正在准备阅读视图…")}</div>}
+    >
       <MessageCard {...props} />
     </Suspense>
   );
@@ -46,6 +50,7 @@ export const ConversationPane = memo(function ConversationPane({
   collapseThroughMessageId?: string;
   onRangeChange: (index: number) => void;
 }) {
+  const t = useTranslation();
   const lastUserId = messages.findLast(
     (message) => message.role === "user",
   )?.id;
@@ -267,7 +272,7 @@ export const ConversationPane = memo(function ConversationPane({
       {showBottom && (
         <button className="bottom-button" onClick={resumeFollow}>
           <ArrowDown size={13} />
-          回到底部
+          {t("回到底部")}
         </button>
       )}
     </div>

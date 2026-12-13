@@ -3,7 +3,9 @@ use base64::Engine;
 mod browser_window;
 mod external_link;
 mod history_sync;
+mod preferences;
 mod reference_preview;
+mod reply_alert;
 mod startup_log;
 mod storage;
 mod stream_events;
@@ -76,9 +78,7 @@ fn settings(s: &State) -> Value {
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
         .unwrap_or(json!({"hotkey":"Ctrl+Alt+Space","newHotkey":"Ctrl+N","reopen":"timeout","timeoutHours":3,"memoryMode":"eco","theme":"system"}));
-    if let Some(preferences) = value.as_object_mut() {
-        preferences.remove("browserPath");
-    }
+    preferences::normalize(&mut value);
     value
 }
 fn show(app: &tauri::AppHandle) {
@@ -162,7 +162,8 @@ fn preparation_event(app: &tauri::AppHandle, e: &Value) {
         "preparing" => {
             begin_preparation(app, id);
         }
-        "prepared" | "completed" | "interrupted" | "error" => finish_preparation(app, id, true),
+        "prepared" => finish_preparation(app, id, true),
+        "completed" | "interrupted" | "error" => finish_preparation(app, id, false),
         _ => {}
     }
 }
@@ -170,6 +171,7 @@ fn persist_event(app: &tauri::AppHandle, e: &Value) {
     let Some(id) = e["conversationId"].as_str() else {
         return;
     };
+    let foreground = e["kind"] == "completed" && reply_alert::foreground(app);
     let s = app.state::<State>();
     let db = s.db.lock().unwrap();
     let raw: Option<String> = db
@@ -191,6 +193,7 @@ fn persist_event(app: &tauri::AppHandle, e: &Value) {
         }
     }
     let kind = e["kind"].as_str().unwrap_or("");
+    let alert = reply_alert::new_completion(&c, e);
     if ["delta", "submitted", "progress"].contains(&kind)
         && c["messages"].as_array().is_some_and(|messages| {
             messages.iter().any(|m| {
@@ -297,6 +300,10 @@ fn persist_event(app: &tauri::AppHandle, e: &Value) {
     );
     if ["completed", "interrupted", "error"].contains(&kind) {
         storage::snapshot_best_effort(&db, &s.dir);
+    }
+    drop(db);
+    if alert {
+        reply_alert::deliver(app, c["provider"].as_str().unwrap_or_default(), foreground);
     }
 }
 async fn rpc(app: &tauri::AppHandle, method: &str, params: Value) -> Result<Value, String> {
@@ -558,7 +565,8 @@ async fn engine_call(
     result
 }
 #[tauri::command]
-async fn save_settings(app: tauri::AppHandle, value: Value) -> Result<(), String> {
+async fn save_settings(app: tauri::AppHandle, mut value: Value) -> Result<(), String> {
+    preferences::normalize(&mut value);
     let s = app.state::<State>();
     let old = settings(&s);
     let hotkey = value["hotkey"].as_str().ok_or("请输入快捷键")?;
@@ -576,7 +584,14 @@ async fn save_settings(app: tauri::AppHandle, value: Value) -> Result<(), String
             [value.to_string()],
         )
         .map_err(|e| e.to_string())?;
-    rpc(&app, "initialize", value).await?;
+    app.state::<preferences::TrayLabels>()
+        .update(preferences::language(&value));
+    if value["notifications"] == false {
+        reply_alert::clear_badge(&app);
+    }
+    if old["memoryMode"] != value["memoryMode"] || old["language"] != value["language"] {
+        rpc(&app, "initialize", value).await?;
+    }
     Ok(())
 }
 #[tauri::command]
@@ -651,6 +666,10 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         storage_notice: Mutex::new(opened.notice),
     });
     let cfg = settings(&app.state::<State>());
+    app.state::<State>().db.lock().unwrap().execute(
+        "INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)",
+        [cfg.to_string()],
+    )?;
     if let Err(e) = app
         .global_shortcut()
         .register(cfg["hotkey"].as_str().unwrap_or("Ctrl+Alt+Space"))
@@ -661,6 +680,9 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let preferences = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &preferences, &quit])?;
+    let labels = preferences::TrayLabels([open, preferences, quit]);
+    labels.update(preferences::language(&cfg));
+    app.manage(labels);
     TrayIconBuilder::new()
         .icon(tauri::image::Image::from_bytes(include_bytes!(
             "../icons/icon.png"
@@ -750,6 +772,9 @@ fn main() {
                 return;
             }
             if let tauri::WindowEvent::Focused(focused) = event {
+                if *focused {
+                    reply_alert::clear_badge(w.app_handle());
+                }
                 if let Some(s) = w.try_state::<State>() {
                     if !*focused {
                         *s.recording_hotkey.lock().unwrap() = false;

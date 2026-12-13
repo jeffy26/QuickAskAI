@@ -1,3 +1,5 @@
+import { browserLanguage, languages, type Language } from "./i18n";
+import type { Scene } from "./sceneIntent";
 export const providers = ["deepseek", "qianwen", "doubao"] as const;
 export type Provider = (typeof providers)[number];
 export const providerNames: Record<Provider, string> = {
@@ -50,6 +52,10 @@ export interface Conversation {
   status: Status;
 }
 export interface Settings {
+  language: Language;
+  background: "static" | Scene["kind"];
+  sound: boolean;
+  notifications: boolean;
   hotkey: string;
   newHotkey: string;
   reopen: "timeout" | "new" | "restore";
@@ -76,6 +82,10 @@ export interface EngineEvent {
   remoteConversationId?: string;
 }
 export const defaults: Settings = {
+  language: browserLanguage,
+  background: "static",
+  sound: true,
+  notifications: true,
   hotkey: "Ctrl+Alt+Space",
   newHotkey: "Ctrl+N",
   reopen: "timeout",
@@ -83,5 +93,29 @@ export const defaults: Settings = {
   memoryMode: "eco",
   theme: "system",
 };
+export const sceneNames: Record<Scene["kind"], string> = {
+  sunny: "晴天",
+  night: "晴夜",
+  cloudy: "多云",
+  overcast: "阴天",
+  fog: "薄雾",
+  wind: "清风",
+  rain: "小雨",
+  downpour: "大雨",
+  storm: "雷雨",
+  snow: "飘雪",
+  christmas: "圣诞节",
+  "new-year": "元旦",
+  "spring-festival": "春节",
+};
+
+export function loadPreferences(value: Partial<Settings>): Settings {
+  const settings = { ...defaults, ...value };
+  if (!Object.hasOwn(languages, settings.language))
+    settings.language = browserLanguage;
+  if (!Object.hasOwn(sceneNames, settings.background))
+    settings.background = "static";
+  return settings;
+}
 export const busy = (s?: string) =>
   ["queued", "uploading", "generating"].includes(s || "");

@@ -1,5 +1,6 @@
 import { useState, type ComponentPropsWithoutRef } from "react";
 import { call, desktop } from "./bridge";
+import { useTranslation } from "./i18n";
 
 // Source links open in their own QuickAskAI preview window.
 export function MarkdownLink({
@@ -9,12 +10,14 @@ export function MarkdownLink({
   node: _node,
   ...props
 }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
+  const t = useTranslation();
   const [failed, setFailed] = useState(false);
   return (
     <a
       {...props}
+      aria-label={props["aria-label"]?.replace(/^引用 /, t("引用") + " ")}
       href={href}
-      title={failed ? "无法打开链接，请重试" : title}
+      title={failed ? t("无法打开链接，请重试") : title}
       target="_blank"
       rel="noopener noreferrer"
       onClick={

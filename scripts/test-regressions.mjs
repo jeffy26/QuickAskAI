@@ -75,7 +75,10 @@ const browser = await chromium.launch({
 });
 let page;
 try {
-  page = await browser.newPage({ viewport: { width: 744, height: 500 } });
+  page = await browser.newPage({
+    locale: "zh-CN",
+    viewport: { width: 744, height: 500 },
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.exposeFunction("resizeNativeFixture", async (size) => {
@@ -1281,12 +1284,13 @@ try {
   await scene.waitFor({ state: "detached" });
   await page.evaluate(() => window.fixture.show());
   await page.locator('[data-scene="spring-festival"]').waitFor();
-  await page.getByRole("button", { name: "新建对话 Ctrl+N" }).click();
+  await page.getByRole("button", { name: /^新建对话 / }).click();
   await scene.waitFor({ state: "detached" });
   console.log(
     "Scene UI passed: reduced-motion rain, fade-in/out, continued motion beyond 10 seconds, manual close, no replay, follow-up, hide/resume and new chat.",
   );
   const recoveredPage = await browser.newPage({
+    locale: "zh-CN",
     viewport: { width: 744, height: 500 },
   });
   try {

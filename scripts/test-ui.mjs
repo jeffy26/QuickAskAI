@@ -19,6 +19,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({
+    locale: "zh-CN",
     viewport: { width: 744, height: 820 },
     deviceScaleFactor: 1,
   });
@@ -147,6 +148,96 @@ try {
     ),
   );
   assert.ok((await page.locator(".message").count()) < 100);
+  const preferences = await browser.newPage({
+    locale: "ja-JP",
+    viewport: { width: 760, height: 640 },
+  });
+  preferences.on("pageerror", (e) => errors.push(e.message));
+  preferences.setDefaultTimeout(6000);
+  await preferences.goto("http://127.0.0.1:1420");
+  await preferences.getByPlaceholder("What would you like to ask?").waitFor();
+  const openPreferences = async () => {
+    await preferences.locator("footer .icon-button").click();
+    await preferences.locator("#language").waitFor();
+  };
+  const savePreferences = async () => {
+    await preferences.locator(".settings-dialog .primary").click();
+    await preferences
+      .locator(".settings-dialog")
+      .waitFor({ state: "detached" });
+  };
+  const tabs = preferences.locator(".settings-tabs button");
+  const switches = preferences.getByRole("switch");
+  await openPreferences();
+  assert.equal(await preferences.locator("#language").inputValue(), "en");
+  await tabs.nth(1).click();
+  assert.equal(
+    await preferences.locator(".shade-picker [aria-pressed=true]").innerText(),
+    "System",
+  );
+  assert.equal(await preferences.locator(".theme-grid button").count(), 13);
+  await tabs.nth(2).click();
+  assert.ok(
+    (await switches.first().isChecked()) && (await switches.last().isChecked()),
+  );
+  await switches.first().uncheck();
+  await savePreferences();
+  for (const code of ["zh", "ja", "ko", "ru", "fr", "es", "en"]) {
+    await openPreferences();
+    await preferences.locator("#language").selectOption(code);
+    await savePreferences();
+    await preferences.reload();
+    await preferences.waitForFunction(
+      (code) => document.documentElement.lang === code,
+      code,
+    );
+    await openPreferences();
+    assert.equal(await preferences.locator("#language").inputValue(), code);
+    for (let i = 0; i < 3; i++) {
+      await tabs.nth(i).click();
+      assert.ok(
+        await preferences
+          .locator(".dialog-body")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      if (code === "zh")
+        await preferences.screenshot({
+          path: ".artifacts/preferences-" + i + ".png",
+        });
+    }
+    assert.ok(
+      !(await switches.first().isChecked()) &&
+        (await switches.last().isChecked()),
+    );
+    await preferences.keyboard.press("Escape");
+  }
+  await openPreferences();
+  await tabs.nth(2).click();
+  await switches.first().check();
+  await switches.last().uncheck();
+  await tabs.nth(1).click();
+  await preferences.getByRole("button", { name: "Dark", exact: true }).click();
+  await preferences.getByRole("button", { name: "Snowfall" }).click();
+  await savePreferences();
+  await preferences.reload();
+  await preferences
+    .locator('[data-theme="dark"] [data-scene="snow"][data-ready]')
+    .waitFor();
+  await preferences.getByRole("button", { name: "Stop animation" }).click();
+  await preferences.locator(".scene-sky").waitFor({ state: "detached" });
+  await preferences.reload();
+  await openPreferences();
+  await tabs.nth(1).click();
+  assert.equal(
+    await preferences.locator(".shade-picker [aria-pressed=true]").innerText(),
+    "Dark",
+  );
+  await tabs.nth(2).click();
+  assert.ok(
+    (await switches.first().isChecked()) &&
+      !(await switches.last().isChecked()),
+  );
+  await preferences.close();
   assert.deepEqual(errors, []);
   console.log(
     "UI checks passed: unselected entry, mouse-only history, draft isolation, settings, virtualized 2,000 messages.",
