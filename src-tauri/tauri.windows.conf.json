@@ -1,1 +1,20 @@
-{ "bundle": { "targets": ["nsis"] } }
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "SimpChinese",
+          "TradChinese",
+          "Japanese",
+          "Korean",
+          "Russian",
+          "French",
+          "Spanish"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}
