@@ -21,6 +21,8 @@ Download your platform's installer from [GitHub Releases](https://github.com/jef
 
 Windows is the primary development platform. macOS and Linux builds are experimental. Move the Mac app to Applications or make the Linux AppImage executable. Updates carry a Tauri signature. The app does not yet have a Windows publisher certificate or Apple notarization, so your OS may warn or block launch.
 
+Starting with 0.1.42, Windows setup upgrades in place. On macOS, open the app inside the disk image for guided setup or drag it to Applications. On Linux, run the downloaded AppImage to install or run directly. Guided upgrades keep user data and back up the database separately. Attachments and browser profiles stay in their original location and are not part of this backup.
+
 1. Install Chrome, Edge or a compatible Chromium browser. The package includes the Node.js helper.
 2. Select a provider and sign in through the bottom right corner. Each service has a separate browser profile. No API key is required.
 3. Press **Enter** to send, **Shift + Enter** for a new line, or **Ctrl + N** for a new chat. Hide the panel with the global shortcut. Quit from the tray.

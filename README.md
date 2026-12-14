@@ -19,9 +19,11 @@ QuickAskAI is a hotkey-driven desktop AI assistant for Windows, macOS and Linux.
 | 系统 | 选择文件 | 使用方式 |
 | --- | --- | --- |
 | Windows x64 | `windows-x86_64-setup.exe` | 运行安装程序 |
-| macOS · Apple Silicon | `darwin-aarch64.dmg` | 将应用拖入“应用程序” |
-| macOS · Intel | `darwin-x86_64.dmg` | 将应用拖入“应用程序” |
+| macOS · Apple Silicon | `darwin-aarch64.dmg` | 打开映像中的应用或拖入“应用程序” |
+| macOS · Intel | `darwin-x86_64.dmg` | 打开映像中的应用或拖入“应用程序” |
 | Linux x64 | `linux-x86_64.AppImage` | 赋予可执行权限后运行 |
+
+从 0.1.42 起，Windows 手动升级默认覆盖安装。macOS 从磁盘映像启动、Linux 从下载目录启动 AppImage，可选择安装或直接运行。详情见[安装与数据保留](docs/guide.zh-CN.md#安装与数据保留)。
 
 1. 安装 Chrome、Edge 或受支持的 Chromium 浏览器。安装包已包含 Node.js 辅助进程，无需单独安装开发环境。
 2. 打开 QuickAskAI，选择平台，点击右下角的“登录”。在独立浏览器窗口完成该平台的网页登录。

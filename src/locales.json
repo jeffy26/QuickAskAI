@@ -1478,5 +1478,13 @@
     "ru": "Ошибка установки. Скачайте версию с GitHub.",
     "fr": "Échec de l’installation. Téléchargez la version sur GitHub.",
     "es": "No se pudo instalar. Descarga la versión desde GitHub."
+  },
+  "数据库备份失败，已停止安装。": {
+    "en": "Database backup failed. Installation stopped.",
+    "ja": "バックアップに失敗したため中止しました。",
+    "ko": "백업 실패로 설치가 중단되었습니다.",
+    "ru": "Сбой копирования базы. Установка остановлена.",
+    "fr": "Échec de la sauvegarde. Installation arrêtée.",
+    "es": "Error de copia. Instalación detenida."
   }
 }

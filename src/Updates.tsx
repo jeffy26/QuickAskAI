@@ -7,6 +7,7 @@ import { LoadingIndicator } from "./LoadingIndicator";
 
 type Release = { version: string; notes?: string };
 const errors: Record<string, string> = {
+  backup: "数据库备份失败，已停止安装。",
   cli: "请先登录 GitHub CLI，并确认有权访问该仓库且已有正式版本。",
   busy: "请等待当前任务完成后再更新。",
   network: "未能获取公开版本，请检查网络。私有仓库请使用 GitHub CLI。",

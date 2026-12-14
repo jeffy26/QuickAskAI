@@ -153,6 +153,9 @@ pub async fn install_update(app: AppHandle, version: String) -> Result<(), &'sta
     update.verify(&bytes).map_err(|_| "download")?;
     ensure_idle(&app)?;
     let app_state = app.state::<State>();
+    // Windows backs up inside NSIS, including installs started outside the app.
+    #[cfg(not(windows))]
+    crate::storage::before_upgrade(&app_state.dir).map_err(|_| "backup")?;
     if app_state.engine.lock().await.is_some() {
         let _ = timeout(Duration::from_secs(6), rpc(&app, "shutdown", json!({}))).await;
         if let Some(mut engine) = app_state.engine.lock().await.take() {

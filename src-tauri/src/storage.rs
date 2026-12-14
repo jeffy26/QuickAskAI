@@ -107,6 +107,33 @@ pub fn snapshot_best_effort(db: &Connection, dir: &Path) {
     }
 }
 
+// Keep one verified pre-upgrade copy outside the bundle data directory.
+// No profile, cookies, or attachments are duplicated. Do not replace a
+// known-good copy with a missing, empty or structurally damaged database.
+pub fn before_upgrade(dir: &Path) -> Result<(), String> {
+    let source = dir.join(DATABASE);
+    if !source.try_exists().map_err(|e| e.to_string())? {
+        return Ok(());
+    }
+    let db = Connection::open_with_flags(&source, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| e.to_string())?;
+    db.busy_timeout(Duration::from_secs(4))
+        .map_err(|e| e.to_string())?;
+    db.prepare("SELECT payload FROM conversations LIMIT 1")
+        .map_err(|e| e.to_string())?;
+    db.prepare("SELECT value FROM settings LIMIT 1")
+        .map_err(|e| e.to_string())?;
+    let destination = dir.with_file_name("QuickAskAI-Backups");
+    fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
+    if !fs::symlink_metadata(&destination)
+        .map_err(|e| e.to_string())?
+        .is_dir()
+    {
+        return Err("Invalid backup folder".into());
+    }
+    snapshot(&db, &destination)
+}
+
 #[derive(Default)]
 struct Rows {
     conversations: BTreeMap<String, (i64, String)>,
@@ -355,6 +382,32 @@ mod tests {
     use std::io::{Seek, SeekFrom, Write};
 
     struct Fixture(PathBuf);
+    #[test]
+    fn upgrade_keeps_committed_wal_and_previous_backup_outside_app_data() {
+        let root = Fixture::new();
+        let data = root.0.join("ai.quickask.desktop");
+        let copy = root.0.join("QuickAskAI-Backups").join(SNAPSHOT);
+        before_upgrade(&data).unwrap();
+        assert!(!copy.exists());
+        let db = open(&data).unwrap().connection;
+        db.execute("INSERT INTO settings VALUES('test','from WAL')", [])
+            .unwrap();
+        before_upgrade(&data).unwrap();
+        drop(db);
+        let good = fs::read(&copy).unwrap();
+        fs::write(data.join(DATABASE), b"invalid").unwrap();
+        assert!(before_upgrade(&data).is_err());
+        assert_eq!(fs::read(&copy).unwrap(), good);
+        let saved = connect(&copy).unwrap();
+        assert_eq!(
+            saved
+                .query_row("SELECT value FROM settings WHERE key='test'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+            "from WAL"
+        );
+    }
     impl Fixture {
         fn new() -> Self {
             let path =

@@ -6,6 +6,7 @@ mod history_sync;
 mod preferences;
 mod reference_preview;
 mod reply_alert;
+mod setup;
 mod startup_log;
 mod storage;
 mod stream_events;
@@ -748,6 +749,14 @@ fn main() {
     if let Some(code) = browser_window::run_helper() {
         std::process::exit(code);
     }
+    if let Some(code) = setup::preflight() {
+        std::process::exit(code);
+    }
+    let context = tauri::generate_context!();
+    if let Some(plan) = setup::Plan::detect() {
+        setup::run(context, plan);
+        return;
+    }
     startup_log::install();
     let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         external_link::open_external_url,
@@ -841,6 +850,6 @@ fn main() {
                 true
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("QuickAskAI failed to start");
 }

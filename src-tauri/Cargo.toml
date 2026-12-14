@@ -1,6 +1,6 @@
 [package]
 name = "quickaskai"
-version = "0.1.41"
+version = "0.1.42"
 edition = "2021"
 
 [build-dependencies]
@@ -19,6 +19,7 @@ tokio = { version = "1", features = ["macros", "process", "io-util", "sync", "ti
 uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
 tauri-plugin-updater = "2.14.1"
+dirs = "7"
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"

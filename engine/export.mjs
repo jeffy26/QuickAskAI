@@ -94,8 +94,9 @@ export async function exportChat({
       images += `<img alt="${t("附件")}" src="data:${a.mime};base64,${(await readFile(a.path)).toString("base64")}">`;
     body += `<section><div class="role">${m.role === "user" ? t("我") : providerName}</div>${images}${await md.parse(m.content)}${includeReasoning && (m.reasoning || m.reasoningTitle) ? `<aside>${m.reasoningTitle ? `<p>${escape(m.reasoningTitle)}</p>` : ""}${await md.parse(m.reasoning || "")}</aside>` : ""}</section>`;
   }
-  const cssUrl = new URL("./katex.min.css", import.meta.resolve("katex"));
-  let katexCss = await readFile(cssUrl, "utf8");
+  const bundled = typeof __QUICKASK_KATEX__ !== "undefined";
+  const cssUrl = bundled ? null : new URL("./katex.min.css", import.meta.resolve("katex"));
+  let katexCss = bundled ? __QUICKASK_KATEX__ : await readFile(cssUrl, "utf8");
   for (const match of [...katexCss.matchAll(/url\((fonts\/[^)]+)\)/g)]) {
     const data = await readFile(new URL(match[1], cssUrl));
     const mime = match[1].endsWith(".woff2")

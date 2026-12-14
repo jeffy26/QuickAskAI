@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { mkdir } from "node:fs/promises";
 import { promisify } from "node:util";
 import { resolveBrowser } from "./browser-discovery.mjs";
+import { cacheArgs, trimCache } from "./browser-cache.mjs";
 export { findBrowsers } from "./browser-discovery.mjs";
 const execFileAsync = promisify(execFile);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -110,6 +111,7 @@ export async function launchManagedBrowser(
       });
     }));
   const args = [
+    ...cacheArgs,
     `--user-data-dir=${profile}`,
     `--remote-debugging-port=${port}`,
     "--remote-debugging-address=127.0.0.1",
@@ -181,6 +183,11 @@ export async function launchManagedBrowser(
           await pause(50);
         }
         await browser.close().catch(() => {});
+        try {
+          process.kill(browserPid, 0);
+        } catch (error) {
+          if (error.code === "ESRCH") await trimCache(profile).catch(() => {});
+        }
       })());
     return context;
   } catch (error) {
@@ -195,10 +202,13 @@ export async function launchManagedBrowser(
 }
 export async function launchBrowser(profile, executablePath, headless = true) {
   const { path: selected } = resolveBrowser(executablePath);
-  return chromium.launchPersistentContext(profile, {
+  const context = await chromium.launchPersistentContext(profile, {
+    args: cacheArgs,
     executablePath: selected,
     headless,
     viewport: { width: 1280, height: 900 },
     timeout: 45000,
   });
+  context.once("close", () => void trimCache(profile).catch(() => {}));
+  return context;
 }

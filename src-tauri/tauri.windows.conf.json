@@ -3,6 +3,9 @@
     "targets": ["nsis"],
     "windows": {
       "nsis": {
+        "template": "installer/quickask.nsi",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "languages": [
           "English",
           "SimpChinese",

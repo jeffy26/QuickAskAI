@@ -1,6 +1,6 @@
 {
   "name": "quickaskai",
-  "version": "0.1.41",
+  "version": "0.1.42",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -14,6 +14,7 @@
     "test": "vitest run src && node --test engine/*.test.mjs",
     "probe": "node engine/probe.mjs",
     "test:ui": "node scripts/test-ui.mjs",
+    "test:setup": "node scripts/test-setup.mjs",
     "test:regressions": "node scripts/test-regressions.mjs"
   },
   "dependencies": {

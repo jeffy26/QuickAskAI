@@ -4,10 +4,14 @@ import { Qianwen } from "./qianwen.mjs";
 import { Doubao } from "./doubao.mjs";
 import { TaskRunner } from "./task-runner.mjs";
 import { join } from "node:path";
+import { retirePackages } from "./legacy-files.mjs";
 import { DeepSeek } from "./deepseek.mjs";
 import { findBrowsers } from "./browser.mjs";
 import { exportChat } from "./export.mjs";
 const dir = process.argv[2];
+if (typeof __QUICKASK_LEGACY__ !== "undefined" && process.platform === "win32") {
+  void retirePackages(join(import.meta.dirname, "node_modules"), __QUICKASK_LEGACY__).catch(() => {});
+}
 if (!dir) throw new Error("Application data directory required");
 await mkdir(dir, { recursive: true });
 const write = (x) =>
