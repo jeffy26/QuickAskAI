@@ -37,7 +37,7 @@ pub fn preflight() -> Option<i32> {
             && std::fs::OpenOptions::new()
                 .write(true)
                 .share_mode(0)
-                .open(file)
+                .open(&file)
                 .is_err()
         {
             if std::time::Instant::now() >= deadline {
