@@ -1,0 +1,83 @@
+name: Rebuild signed Apple Silicon package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    env:
+      QA_RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Require a release tag
+        run: |
+          [[ "$QA_RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: rustup target add aarch64-apple-darwin
+      - run: npm ci
+      - name: Prepare an ARM64 Node runtime on Intel
+        if: runner.arch == 'X64'
+        run: |
+          node_version="$(node --version)"
+          archive="node-${node_version}-darwin-arm64.tar.gz"
+          base_url="https://nodejs.org/dist/${node_version}"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 "$base_url/$archive" -o "$archive"
+          curl --fail --silent --show-error --location --retry 3 "$base_url/SHASUMS256.txt" -o SHASUMS256.txt
+          awk -v name="$archive" '$2 == name { print; found=1 } END { if (!found) exit 1 }' SHASUMS256.txt | shasum -a 256 --check -
+          tar -xzf "$archive" "node-${node_version}-darwin-arm64/bin/node"
+          mv "node-${node_version}-darwin-arm64/bin/node" "$RUNNER_TEMP/quickask-node-arm64"
+          test "$(lipo -archs "$RUNNER_TEMP/quickask-node-arm64")" = arm64
+          cat > "$RUNNER_TEMP/arm64-bundle.json" <<'JSON'
+          {
+            "build": {
+              "beforeBuildCommand": "npm run build && npm run prepare:engine && cp \"$RUNNER_TEMP/quickask-node-arm64\" src-tauri/binaries/quickask-node-aarch64-apple-darwin"
+            }
+          }
+          JSON
+      - name: Build and sign the tagged source
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          options=()
+          if [[ "$RUNNER_ARCH" == "X64" ]]; then
+            options+=(--config "$RUNNER_TEMP/arm64-bundle.json")
+          fi
+          npm run package -- --ci --target aarch64-apple-darwin --config src-tauri/tauri.release.conf.json "${options[@]}"
+      - name: Verify architecture and stage signed files
+        run: |
+          bundled=src-tauri/target/aarch64-apple-darwin/release/bundle
+          test "$(lipo -archs "$bundled/macos/QuickAskAI.app/Contents/MacOS/quickaskai")" = arm64
+          test "$(lipo -archs "$bundled/macos/QuickAskAI.app/Contents/MacOS/quickask-node")" = arm64
+          mkdir -p src-tauri/target/release
+          mv "$bundled" src-tauri/target/release/bundle
+          env GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$QA_RELEASE_TAG" node scripts/release.mjs stage darwin-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuickAskAI-darwin-aarch64-${{ matrix.runner }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
