@@ -10,7 +10,9 @@ QuickAskAI 支持 Windows、macOS 和 Linux。用已有的网页账号登录即�
 
 ![QuickAskAI 桌面聊天窗口，使用青山壁纸展示 DeepSeek 图文排版示例](docs/images/chat.png)
 
-[功能演示（中文，WebM）](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo.webm)
+### 16 秒功能演示
+
+[下载中文演示（WebM）](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo.webm)
 
 ## 下载与首次使用
 

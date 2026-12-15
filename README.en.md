@@ -6,7 +6,9 @@ Press **Ctrl + Alt + Space** from any app. Ask DeepSeek, Qwen or Doubao a questi
 
 ![QuickAskAI chat with a mountain wallpaper and a sample photo caption request](docs/images/chat-en.png)
 
-[Product demo (English, WebM)](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo-en.webm)
+### 16-second product demo
+
+[Download the English demo (WebM)](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo-en.webm)
 
 ## Install
 
