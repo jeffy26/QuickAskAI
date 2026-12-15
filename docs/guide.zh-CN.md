@@ -1,6 +1,6 @@
 # QuickAskAI 使用和开发指南
 
-[返回首页](../README.md)
+[返回中文首页](../README.zh-CN.md)
 
 ## 从源码运行
 
