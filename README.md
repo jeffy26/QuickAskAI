@@ -6,11 +6,9 @@
 
 在编辑器里读代码、在文档里写方案，或刚截了一张图？按 **Ctrl + Alt + Space** 呼出 QuickAskAI，选择 **DeepSeek、千问（Qwen）或豆包（Doubao）**，直接提问或粘贴图片。按 Esc 回到手头的工作，回答完成时再点通知回来。
 
-QuickAskAI is a hotkey-driven desktop AI assistant for Windows, macOS and Linux. Chat with DeepSeek, Qwen and Doubao using your web accounts, with streaming replies, image input and local history. No API key required.
+QuickAskAI 支持 Windows、macOS 和 Linux。用已有的网页账号登录即可聊天，无需配置 API 密钥。回复实时显示，对话记录保存在本机。
 
 ![QuickAskAI 桌面聊天窗口，使用青山壁纸展示 DeepSeek 图文排版示例](docs/images/chat.png)
-
-*界面截图使用离线示例数据。实际回复和可用功能取决于所选平台与账号。*
 
 ## 下载与首次使用
 
@@ -23,13 +21,9 @@ QuickAskAI is a hotkey-driven desktop AI assistant for Windows, macOS and Linux.
 | macOS · Intel | `darwin-x86_64.dmg` | 打开映像中的应用或拖入“应用程序” |
 | Linux x64 | `linux-x86_64.AppImage` | 赋予可执行权限后运行 |
 
-从 0.1.42 起，Windows 手动升级默认覆盖安装。macOS 从磁盘映像启动、Linux 从下载目录启动 AppImage，可选择安装或直接运行。详情见[安装与数据保留](docs/guide.zh-CN.md#安装与数据保留)。
-
-1. 安装 Chrome、Edge 或受支持的 Chromium 浏览器。安装包已包含 Node.js 辅助进程，无需单独安装开发环境。
+1. 安装 Chrome、Edge 或受支持的 Chromium 浏览器。
 2. 打开 QuickAskAI，选择平台，点击右下角的“登录”。在独立浏览器窗口完成该平台的网页登录。
 3. 输入问题，按 **Enter** 发送，**Shift + Enter** 换行，**Ctrl + N** 新建对话。再次按唤起快捷键或按 **Esc** 隐藏窗口。完全退出请用托盘菜单。
-
-Windows 是主要开发平台。macOS 与 Linux 的登录、托盘和全局快捷键仍需更多实机验证。发布包使用 Tauri 更新签名，目前没有 Windows 发布者证书或 Apple 开发者公证，首次打开时系统可能提示或阻止运行。
 
 ## 可以做什么
 
@@ -47,7 +41,7 @@ Windows 是主要开发平台。macOS 与 Linux 的登录、托盘和全局快�
 
 ## 更新
 
-打开 **设置 → 更新 → 检查更新**。有新版本时点击 **安装并重启**。安装前会验证软件包签名与版本，正在生成的对话会阻止安装。仓库为私有时，请先通过 GitHub CLI 登录有访问权限的账号，再选择 **通过 GitHub CLI 检查私有版本**。详见[发布与签名](docs/release.md)。
+打开 **设置 → 更新 → 检查更新**。有新版本时点击 **安装并重启**。
 
 ## 数据与平台边界
 
@@ -67,7 +61,7 @@ npm run prepare:engine
 npm run desktop
 ```
 
-[使用与测试指南](docs/guide.zh-CN.md) · [GitHub Actions 构建](https://github.com/jeffy26/QuickAskAI/actions/workflows/release.yml) · [实现说明](IMPLEMENTATION.md)
+[使用与测试指南](docs/guide.zh-CN.md) · [GitHub Actions 构建](https://github.com/jeffy26/QuickAskAI/actions/workflows/release.yml)
 
 ## 许可证
 

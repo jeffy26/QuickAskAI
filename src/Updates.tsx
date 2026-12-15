@@ -8,9 +8,9 @@ import { LoadingIndicator } from "./LoadingIndicator";
 type Release = { version: string; notes?: string };
 const errors: Record<string, string> = {
   backup: "数据库备份失败，已停止安装。",
-  cli: "请先登录 GitHub CLI，并确认有权访问该仓库且已有正式版本。",
+  cli: "暂时无法获取版本，请确认你有权访问此仓库。",
   busy: "请等待当前任务完成后再更新。",
-  network: "未能获取公开版本，请检查网络。私有仓库请使用 GitHub CLI。",
+  network: "检查更新失败，请检查网络后重试。",
   manifest: "更新清单无效或与当前平台不匹配。",
   platform: "请使用正式安装包进行更新。",
   download: "下载或签名验证失败，已取消安装。",
@@ -22,7 +22,7 @@ export function Updates({ busy }: { busy: boolean }) {
   const [release, setRelease] = useState<Release | null>(null);
   const [message, setMessage] = useState("");
   const [phase, setPhase] = useState<"checking" | "installing" | null>(null);
-  async function run(action: "public" | "private" | "install") {
+  async function run(action: "check" | "install") {
     const install = action === "install" && release;
     setPhase(install ? "installing" : "checking");
     setMessage("");
@@ -31,9 +31,7 @@ export function Updates({ busy }: { busy: boolean }) {
       if (install) {
         await call("install_update", { version: install.version });
       } else {
-        const next = await call<Release | null>("check_update", {
-          private: action === "private",
-        });
+        const next = await call<Release | null>("check_update");
         setRelease(next);
         if (!next) setMessage("已是最新版本");
       }
@@ -51,7 +49,7 @@ export function Updates({ busy }: { busy: boolean }) {
         <strong>
           QuickAskAI <span>v{version}</span>
         </strong>
-        <button disabled={!desktop || !!phase} onClick={() => run("public")}>
+        <button disabled={!desktop || !!phase} onClick={() => run("check")}>
           {phase ? <LoadingIndicator size={12} /> : <RefreshCw size={12} />}
           {t(
             phase === "checking"
@@ -82,9 +80,6 @@ export function Updates({ busy }: { busy: boolean }) {
         )}
       </div>
       <div className="update-links">
-        <button disabled={!desktop || !!phase} onClick={() => run("private")}>
-          {t("通过 GitHub CLI 检查私有版本")}
-        </button>
         <button
           disabled={!desktop}
           onClick={() =>

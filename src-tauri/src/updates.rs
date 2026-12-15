@@ -10,7 +10,8 @@ const REPO: &str = "jeffy26/QuickAskAI";
 #[derive(Default)]
 pub struct Pending(Mutex<Option<(Update, bool)>>);
 
-// Only explicit private checks invoke gh. Never read, store or forward a GitHub token.
+// Only a user-initiated check without a public release can fall back to gh.
+// Use the CLI's own session. Never read, store or forward a GitHub token.
 async fn private_asset(name: &str, tag: Option<&str>) -> Result<Vec<u8>, &'static str> {
     let mut cmd = Command::new(github_cli());
     cmd.args([
@@ -93,7 +94,7 @@ fn asset_name(version: &str, url: &str) -> Result<String, &'static str> {
 }
 
 #[tauri::command]
-pub async fn check_update(app: AppHandle, private: bool) -> Result<Value, &'static str> {
+pub async fn check_update(app: AppHandle) -> Result<Value, &'static str> {
     let state = app.state::<Pending>();
     let mut pending = state.0.try_lock().map_err(|_| "busy")?;
     *pending = None;
@@ -102,13 +103,20 @@ pub async fn check_update(app: AppHandle, private: bool) -> Result<Value, &'stat
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|_| "platform")?;
-    let update = if private {
-        let manifest = private_asset("latest.json", None).await?;
-        updater
-            .restore_update(serde_json::from_slice(&manifest).map_err(|_| "manifest")?)
-            .map_err(|_| "manifest")?
-    } else {
-        updater.check().await.map_err(|_| "network")?
+    let (update, private) = match updater.check().await {
+        Ok(result) => (result, false),
+        // GitHub hides private releases behind a not-found response.
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
+            if !github_cli().is_file() {
+                return Err("cli");
+            }
+            let manifest = private_asset("latest.json", None).await?;
+            let result = updater
+                .restore_update(serde_json::from_slice(&manifest).map_err(|_| "manifest")?)
+                .map_err(|_| "manifest")?;
+            (result, true)
+        }
+        Err(_) => return Err("network"),
     };
     let Some(mut update) = update else {
         return Ok(Value::Null);

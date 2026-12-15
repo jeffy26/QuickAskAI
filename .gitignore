@@ -23,3 +23,5 @@ browser-profile*/
 .DS_Store
 .cargo/config.toml
 release-assets/
+/IMPLEMENTATION.md
+/docs/release.md

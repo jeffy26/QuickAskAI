@@ -6,8 +6,6 @@ Press **Ctrl + Alt + Space** from any app. Ask DeepSeek, Qwen or Doubao a questi
 
 ![QuickAskAI chat with a mountain wallpaper and a sample photography question](docs/images/chat.png)
 
-*Screenshots show the Chinese interface with offline sample data. English is available in Settings.*
-
 ## Install
 
 Download your platform's installer from [GitHub Releases](https://github.com/jeffy26/QuickAskAI/releases).
@@ -19,11 +17,7 @@ Download your platform's installer from [GitHub Releases](https://github.com/jef
 | macOS on Intel | `darwin-x86_64.dmg` |
 | Linux x64 | `linux-x86_64.AppImage` |
 
-Windows is the primary development platform. macOS and Linux builds are experimental. Move the Mac app to Applications or make the Linux AppImage executable. Updates carry a Tauri signature. The app does not yet have a Windows publisher certificate or Apple notarization, so your OS may warn or block launch.
-
-Starting with 0.1.42, Windows setup upgrades in place. On macOS, open the app inside the disk image for guided setup or drag it to Applications. On Linux, run the downloaded AppImage to install or run directly. Guided upgrades keep user data and back up the database separately. Attachments and browser profiles stay in their original location and are not part of this backup.
-
-1. Install Chrome, Edge or a compatible Chromium browser. The package includes the Node.js helper.
+1. Install Chrome, Edge or a compatible Chromium browser.
 2. Select a provider and sign in through the bottom right corner. Each service has a separate browser profile. No API key is required.
 3. Press **Enter** to send, **Shift + Enter** for a new line, or **Ctrl + N** for a new chat. Hide the panel with the global shortcut. Quit from the tray.
 
@@ -41,7 +35,7 @@ Starting with 0.1.42, Windows setup upgrades in place. On macOS, open the app in
 
 QuickAskAI is an independent client that interacts with provider websites through a local browser. Prompts and attachments go to your selected provider. Local history, attachment copies and browser sessions stay on your computer. Website changes may break integrations. Respect each service's terms and account limits. Remove private chats, cookies and tokens from bug reports.
 
-Use **Settings → Updates → Check for updates** to query GitHub Releases. Choose **Install and restart** to apply a verified update. For a private repository, sign in to GitHub CLI with an authorized account and use **Check private releases via GitHub CLI**.
+Open **Settings → Updates → Check for updates**. When an update is available, select **Install and restart**.
 
 ## Build from source
 

@@ -1415,22 +1415,6 @@
     "fr": "Téléchargement et vérification de la signature",
     "es": "Descargando y verificando la firma"
   },
-  "通过 GitHub CLI 检查私有版本": {
-    "en": "Check private releases via GitHub CLI",
-    "ja": "GitHub CLI で非公開版を確認",
-    "ko": "GitHub CLI로 비공개 버전 확인",
-    "ru": "Проверить закрытые релизы через GitHub CLI",
-    "fr": "Versions privées via GitHub CLI",
-    "es": "Buscar versiones privadas con GitHub CLI"
-  },
-  "请先登录 GitHub CLI，并确认有权访问该仓库且已有正式版本。": {
-    "en": "Sign in to GitHub CLI and check that you have access and a stable release exists.",
-    "ja": "GitHub CLI のログイン、アクセス権と正式版の有無を確認してください。",
-    "ko": "GitHub CLI 로그인, 접근 권한 및 정식 버전 유무를 확인하세요.",
-    "ru": "Проверьте вход в GitHub CLI, права доступа и наличие релиза.",
-    "fr": "Vérifiez la connexion à GitHub CLI, vos droits et la disponibilité d’une version stable.",
-    "es": "Comprueba la sesión de GitHub CLI, tus permisos y si existe una versión estable."
-  },
   "请等待当前任务完成后再更新。": {
     "en": "Wait for the current task to finish before updating.",
     "ja": "処理完了後に更新してください。",
@@ -1438,14 +1422,6 @@
     "ru": "Дождитесь завершения задачи.",
     "fr": "Attendez la fin de la tâche en cours.",
     "es": "Espera a que termine la tarea actual."
-  },
-  "未能获取公开版本，请检查网络。私有仓库请使用 GitHub CLI。": {
-    "en": "Public release unavailable. Check your connection or use GitHub CLI for private releases.",
-    "ja": "公開版を取得できません。接続を確認するか、非公開版には GitHub CLI を使用してください。",
-    "ko": "공개 버전을 가져올 수 없습니다. 연결을 확인하거나 비공개 버전은 GitHub CLI를 사용하세요.",
-    "ru": "Проверьте сеть. Для закрытых релизов используйте GitHub CLI.",
-    "fr": "Version publique indisponible. Vérifiez le réseau ou utilisez GitHub CLI pour les versions privées.",
-    "es": "Revisa la conexión o usa GitHub CLI para versiones privadas."
   },
   "更新清单无效或与当前平台不匹配。": {
     "en": "Invalid or incompatible update manifest.",
@@ -1486,5 +1462,21 @@
     "ru": "Сбой копирования базы. Установка остановлена.",
     "fr": "Échec de la sauvegarde. Installation arrêtée.",
     "es": "Error de copia. Instalación detenida."
+  },
+  "暂时无法获取版本，请确认你有权访问此仓库。": {
+    "en": "Release unavailable. Check your access to this repository.",
+    "ja": "リリースを取得できません。リポジトリのアクセス権をご確認ください。",
+    "ko": "버전을 가져올 수 없습니다. 저장소 접근 권한을 확인하세요.",
+    "ru": "Не удалось получить релиз. Проверьте доступ к репозиторию.",
+    "fr": "Version indisponible. Vérifiez votre accès au dépôt.",
+    "es": "Versión no disponible. Comprueba tu acceso al repositorio."
+  },
+  "检查更新失败，请检查网络后重试。": {
+    "en": "Could not check for updates. Check your connection and retry.",
+    "ja": "更新を確認できません。接続を確認して再試行してください。",
+    "ko": "업데이트를 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "ru": "Не удалось проверить обновления. Проверьте подключение и повторите попытку.",
+    "fr": "Impossible de vérifier les mises à jour. Vérifiez votre connexion et réessayez.",
+    "es": "No se pudieron buscar actualizaciones. Comprueba la conexión e inténtalo de nuevo."
   }
 }

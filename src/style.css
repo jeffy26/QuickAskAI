@@ -1483,7 +1483,7 @@ body {
   color: var(--surface);
 }
 .updates p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: 11px; }
-.update-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 14px; }
+.update-links { display: flex; justify-content: flex-end; margin-top: 14px; }
 .update-links button { color: var(--accent); background: transparent; padding: 6px 0; }
 .update-links button:hover { text-decoration: underline; }
 .settings-tabs button { min-width: 0; overflow-wrap: anywhere; }

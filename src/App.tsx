@@ -109,7 +109,7 @@ export default function App() {
     const saved = localStorage.getItem("quickask-provider");
     return providers.includes(saved as Provider)
       ? (saved as Provider)
-      : "qianwen";
+      : "deepseek";
   });
   const [connections, setConnections] = useState<Record<Provider, string>>({
     deepseek: "unchecked",
