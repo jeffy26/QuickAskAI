@@ -109,7 +109,7 @@ impl Plan {
         })
     }
 
-    fn install(&self, app: &AppHandle) -> Result<()> {
+    pub(super) fn install(&self, app: &AppHandle) -> Result<()> {
         let data = app.path().app_local_data_dir().map_err(|_| "failed")?;
         crate::storage::before_upgrade(&data).map_err(|_| "backup")?;
         let parent = self.target.parent().ok_or("failed")?;
@@ -178,7 +178,7 @@ impl Plan {
         Ok(())
     }
 
-    fn launch(&self, portable: bool) -> Result<()> {
+    pub(super) fn launch(&self, portable: bool) -> Result<()> {
         let file = if portable { &self.source } else { &self.target };
         #[cfg(target_os = "macos")]
         let mut cmd = {
