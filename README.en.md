@@ -4,7 +4,9 @@
 
 Press **Ctrl + Alt + Space** from any app. Ask DeepSeek, Qwen or Doubao a question, paste a screenshot, then press **Esc** to get back to work. QuickAskAI can notify you when the reply is ready.
 
-![QuickAskAI chat with a mountain wallpaper and a sample photography question](docs/images/chat.png)
+![QuickAskAI chat with a mountain wallpaper and a sample photo caption request](docs/images/chat-en.png)
+
+[Product demo (English, WebM)](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo-en.webm)
 
 ## Install
 
@@ -29,7 +31,7 @@ Download your platform's installer from [GitHub Releases](https://github.com/jef
 - Control the completion sound and notifications separately. Windows has custom popups and a tray badge. macOS uses a Dock badge.
 - Choose a wallpaper, six animated backgrounds or your own image. Switch between Chinese, English, Japanese, Korean, Russian, French and Spanish.
 
-![Appearance settings with custom wallpaper and six animated backgrounds](docs/images/themes.png)
+![Appearance settings with custom wallpaper and six animated backgrounds](docs/images/themes-en.png)
 
 ## Privacy and updates
 
