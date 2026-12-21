@@ -2,9 +2,9 @@
 set -euo pipefail
 
 arch="${1:?expected arm64 or x86_64}"
-bundle=src-tauri/target/release/bundle
-images=("$bundle"/dmg/*.dmg)
+images=(release-assets/*.dmg)
 test "${#images[@]}" = 1
+codesign --verify --strict "${images[0]}"
 work=$(mktemp -d)
 mount="$work/image"
 mkdir "$mount"
