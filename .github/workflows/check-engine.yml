@@ -1,38 +1,35 @@
-name: Isolate macOS login on 0.1.44
+name: Installed QuickAskAI smoke test
 on:
   push:
     branches: [codex/mac-engine-check]
 permissions:
   contents: read
+  actions: read
 jobs:
-  probe:
+  install:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26, platform: darwin-aarch64, arch: arm64 }
-          - { runner: macos-15-intel, platform: darwin-x86_64, arch: x86_64 }
+          - { runner: macos-26, platform: darwin-aarch64 }
+          - { runner: macos-15-intel, platform: darwin-x86_64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - name: Fetch previous package
+      - name: Use tested macOS DMG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.1.44 -p '*-${{ matrix.platform }}.app.tar.gz'
-          tar -xzf *.app.tar.gz
-          ditto QuickAskAI.app Fixed.app
-          codesign --force --sign - --options runtime --entitlements src-tauri/macos-entitlements.plist Fixed.app/Contents/MacOS/quickask-node
-          codesign --force --sign - --options runtime Fixed.app
-      - name: Launch original app and click DeepSeek sign-in
-        run: bash scripts/probe-login.sh QuickAskAI.app
-        continue-on-error: true
-      - name: Launch signed copy and click DeepSeek sign-in
-        if: always()
-        run: bash scripts/probe-login.sh Fixed.app
+          name='QuickAskAI-${{ matrix.platform }}'
+          for i in {1..14}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/50841792103/artifacts" --jq '.artifacts[].name' | grep -Fxq "$name"; then
+              break
+            fi
+            sleep 45
+          done
+          gh run download 50841792103 -n "$name" -D package
+      - name: Install, reopen DMG and click login in installed app
+        run: bash scripts/check-install.sh
