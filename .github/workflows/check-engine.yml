@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26, platform: darwin-aarch64 }
+          - { runner: macos-15, platform: darwin-aarch64 }
           - { runner: macos-15-intel, platform: darwin-x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -24,12 +24,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           name='QuickAskAI-${{ matrix.platform }}'
-          for i in {1..14}; do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/50841792103/artifacts" --jq '.artifacts[].name' | grep -Fxq "$name"; then
+          for i in {1..16}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/50846353055/artifacts" --jq '.artifacts[].name' | grep -Fxq "$name"; then
               break
             fi
             sleep 45
           done
-          gh run download 50841792103 -n "$name" -D package
+          gh run download 50846353055 -n "$name" -D package
+          codesign --verify --strict --verbose=2 package/*.dmg
       - name: Install, reopen DMG and click login in installed app
         run: bash scripts/check-install.sh
