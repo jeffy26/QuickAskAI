@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { call, desktop } from "./bridge";
-import { shortcutFromKeyboard } from "./state";
+import { shortcutFromKeyboard, shortcutLabel } from "./state";
 import { useTranslation } from "./i18n";
 
 export function ShortcutRecorder({
@@ -29,7 +29,11 @@ export function ShortcutRecorder({
         ref={input}
         aria-label={label}
         readOnly
-        value={recording ? modifiers + t("按下组合键…") : value}
+        value={
+          recording
+            ? shortcutLabel(modifiers) + t("按下组合键…")
+            : shortcutLabel(value)
+        }
         className={recording ? "recording" : ""}
         onFocus={() => {
           setModifiers("");

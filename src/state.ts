@@ -148,6 +148,23 @@ export function applyEvent(c: Conversation, e: EngineEvent): Conversation {
     }),
   };
 }
+// Keep Ctrl/Alt/Super in stored settings and in the native shortcut parser.
+export function shortcutLabel(
+  value: string,
+  mac = /^Mac/.test(globalThis.navigator?.platform ?? ""),
+) {
+  if (!mac) return value;
+  return value
+    .split("+")
+    .map((key) => {
+      if (key === "Ctrl") return "Control";
+      if (key === "Alt") return "Option";
+      if (key === "Super" || key === "Meta") return "Command";
+      return key;
+    })
+    .join("+");
+}
+
 function shortcutKey(e: Pick<KeyboardEvent, "key" | "code">) {
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
   if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);

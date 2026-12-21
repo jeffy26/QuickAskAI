@@ -4,7 +4,7 @@
 
 [English](README.md) · [下载安装](https://github.com/jeffy26/QuickAskAI/releases/latest) · [使用指南](docs/guide.zh-CN.md) · [反馈问题](https://github.com/jeffy26/QuickAskAI/issues) · [MIT](LICENSE)
 
-在编辑器里读代码、在文档里写方案，或刚截了一张图？按 **Ctrl + Alt + Space** 呼出 QuickAskAI，选择 **DeepSeek、千问（Qwen）或豆包（Doubao）**，直接提问或粘贴图片。按 Esc 回到手头的工作，回答完成时再点通知回来。
+在编辑器里读代码、在文档里写方案，或刚截了一张图？在 macOS 上按 **Control + Option + Space**，在 Windows 和 Linux 上按 **Ctrl + Alt + Space** 呼出 QuickAskAI，选择 **DeepSeek、千问（Qwen）或豆包（Doubao）**，直接提问或粘贴图片。按 Esc 回到手头的工作，回答完成时再点通知回来。
 
 QuickAskAI 支持 Windows、macOS 和 Linux。用已有的网页账号登录即可聊天，无需配置 API 密钥。回复实时显示，对话记录保存在本机。
 

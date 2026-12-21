@@ -3,11 +3,24 @@ import {
   shouldReset,
   applyEvent,
   shortcutFromKeyboard,
+  shortcutLabel,
   matchesShortcut,
 } from "./state";
 import type { Conversation } from "./types";
 import { cleanQianwenHistory, qianwenAnswer } from "./qianwenContent";
 describe("launcher state", () => {
+  it("shows Mac key names while preserving the native accelerator", () => {
+    const shortcut = shortcutFromKeyboard({
+      key: " ",
+      code: "Space",
+      ctrlKey: true,
+      altKey: true,
+    } as KeyboardEvent);
+    expect(shortcut).toBe("Ctrl+Alt+Space");
+    expect(shortcutLabel(shortcut!, true)).toBe("Control+Option+Space");
+    expect(shortcutLabel(shortcut!, false)).toBe("Ctrl+Alt+Space");
+    expect(shortcutLabel("Super+Alt+", true)).toBe("Command+Option+");
+  });
   it("cleans legacy Qianwen replies without changing user text, actual reasoning or errors", () => {
     const marker = "[(multimodal_chat_think_1)]";
     const note = "千问未返回本轮可显示的思考过程。";

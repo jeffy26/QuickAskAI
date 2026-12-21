@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26, platform: darwin-aarch64, arch: arm64 }
+          - { runner: macos-15, platform: darwin-aarch64, arch: arm64 }
           - { runner: macos-26-intel, platform: darwin-x86_64, arch: x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -26,22 +26,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Inspect previous release on native hardware
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$RUNNER_TEMP"
-          gh release download v0.1.44 --repo "$GITHUB_REPOSITORY" -p '*-${{ matrix.platform }}.app.tar.gz'
-          tar -xzf *.app.tar.gz
-          app="$RUNNER_TEMP/QuickAskAI.app"
-          cd "$app/Contents"
-          ls -l MacOS
-          codesign --verify --deep --strict --verbose=2 "$app" || true
-          codesign -dvv --entitlements :- MacOS/quickask-node || true
-          codesign -dvv "$app" || true
-          find Resources -name engine.mjs -o -name playwright-core
-          ./MacOS/quickask-node -p 'process.version' || true
-          echo '{"version":1,"id":"1","method":"initialize","params":{}}' | ./MacOS/quickask-node Resources/resources/engine.mjs "$RUNNER_TEMP/qa-data" || true
+      - run: node scripts/release.mjs check ${{ matrix.platform }}
       - run: rustup update stable --no-self-update
       - run: rustup default stable
       - run: npm ci
@@ -52,13 +37,16 @@ jobs:
             ~/.cargo/git
             src-tauri/target/release
           key: quickask-mac-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-      - run: npm run package -- --ci --bundles app
-      - name: Inspect bundled code
-        run: |
-          cd src-tauri/target/release/bundle/macos/QuickAskAI.app/Contents
-          ls -l MacOS
-          codesign -dvv --entitlements :- MacOS/quickask-node || true
-          codesign -dvv .. || true
-          find Resources -name engine.mjs -o -name playwright-core
-          ./MacOS/quickask-node -p 'process.version' || true
+          restore-keys: quickask-mac-${{ runner.arch }}-
+      - run: npm run package -- --ci
+      - run: bash scripts/test-macos.sh ${{ matrix.arch }}
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --release
+      - run: node scripts/release.mjs stage ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuickAskAI-${{ matrix.platform }}
+          path: release-assets/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 

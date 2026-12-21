@@ -107,6 +107,8 @@ fn show_chat(app: &tauri::AppHandle, conversation_id: Option<&str>) {
                     && elapsed
                         >= (cfg["timeoutHours"].as_f64().unwrap_or(3.0) * 3600000.0) as u64
                     && hidden.is_some()));
+        #[cfg(target_os = "macos")]
+        let _ = app.show();
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -123,10 +125,13 @@ fn hide(app: &tauri::AppHandle) {
     }
 }
 fn toggle_shortcut(app: &tauri::AppHandle) {
-    if app
-        .get_webview_window("main")
-        .is_some_and(|window| window.is_visible().unwrap_or(false))
-    {
+    let dismiss = app.get_webview_window("main").is_some_and(|window| {
+        // A macOS window can be visible behind another app or on another Space.
+        window.is_visible().unwrap_or(false)
+            && (!cfg!(target_os = "macos")
+                || (window.is_focused().unwrap_or(false) && !window.is_minimized().unwrap_or(true)))
+    });
+    if dismiss {
         // Use the frontend's Esc/X path so the current draft is saved first.
         if app.emit("request-hide", ()).is_err() {
             hide(app);
@@ -628,6 +633,7 @@ fn frontend_ready(app: tauri::AppHandle) -> u64 {
     let s = app.state::<State>();
     if s.activation.mark_ready() {
         show(&app);
+        startup_log::write("Chat window ready");
     }
     s.activation.epoch()
 }
@@ -695,11 +701,28 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         "INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)",
         [cfg.to_string()],
     )?;
-    if let Err(e) = app
-        .global_shortcut()
-        .register(cfg["hotkey"].as_str().unwrap_or("Ctrl+Alt+Space"))
-    {
-        startup_log::write(&format!("Shortcut registration failed: {e}"));
+    #[cfg(target_os = "macos")]
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.set_visible_on_all_workspaces(true) {
+            startup_log::write(&format!("Could not join Spaces: {error}"));
+        }
+    }
+    let hotkey = cfg["hotkey"].as_str().unwrap_or("Ctrl+Alt+Space");
+    match app.global_shortcut().register(hotkey) {
+        Ok(()) => startup_log::write("Global shortcut registered"),
+        Err(error) => {
+            startup_log::write(&format!("Shortcut registration failed: {error}"));
+            let state = app.state::<State>();
+            let mut notice = state.storage_notice.lock().unwrap();
+            let message = preferences::text(
+                preferences::language(&cfg),
+                "快捷键不可用，请换一个组合键。",
+            );
+            *notice = Some(match notice.take() {
+                Some(existing) => format!("{existing} {message}"),
+                None => message.to_owned(),
+            });
+        }
     }
     let open = MenuItem::with_id(app, "open", "打开 QuickAskAI", true, None::<&str>)?;
     let preferences = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
