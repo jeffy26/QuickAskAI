@@ -49,6 +49,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: npm run package -- --ci --config src-tauri/tauri.release.conf.json
+      - name: Verify macOS signing and packaged login engine
+        if: runner.os == 'macOS'
+        run: bash scripts/test-macos.sh "$(uname -m)"
       - run: node scripts/release.mjs stage ${{ matrix.platform }}
       - uses: actions/upload-artifact@v4
         with:

@@ -393,9 +393,17 @@ try {
   await dialog.waitFor();
   assert.equal(await dialog.getByRole("button", { name: /登录/ }).count(), 0);
   const recorder = page.getByLabel("唤起快捷键", { exact: true });
+  const mac = await page.evaluate(() => /^Mac/.test(navigator.platform));
+  assert.equal(
+    await recorder.inputValue(),
+    mac ? "Control+Option+Space" : "Ctrl+Alt+Space",
+  );
   await recorder.click();
   await page.keyboard.press("Control+Alt+k");
-  assert.equal(await recorder.inputValue(), "Ctrl+Alt+K");
+  assert.equal(
+    await recorder.inputValue(),
+    mac ? "Control+Option+K" : "Ctrl+Alt+K",
+  );
   assert.ok(
     await page.evaluate(() =>
       window.fixture.calls.some(
@@ -406,7 +414,10 @@ try {
   const newRecorder = page.getByLabel("新建对话快捷键", { exact: true });
   await newRecorder.click();
   await page.keyboard.press("Control+Shift+n");
-  assert.equal(await newRecorder.inputValue(), "Ctrl+Shift+N");
+  assert.equal(
+    await newRecorder.inputValue(),
+    mac ? "Control+Shift+N" : "Ctrl+Shift+N",
+  );
   await page.evaluate(() => window.fixture.smallScreen());
   await page.waitForFunction(() => innerHeight <= 432);
   await page.waitForTimeout(100);
@@ -423,6 +434,7 @@ try {
       window.fixture.calls.some(
         (c) =>
           c.cmd === "save_settings" &&
+          c.args.value.hotkey === "Ctrl+Alt+K" &&
           c.args.value.newHotkey === "Ctrl+Shift+N",
       ),
     ),

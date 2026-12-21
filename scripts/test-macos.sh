@@ -31,7 +31,7 @@ copy="$work/QuickAskAI.app"
 ditto "$app" "$copy"
 codesign --verify --deep --strict "$copy"
 log="$work/ai.quickask.desktop/startup.log"
-TMPDIR="$work/" "$copy/Contents/MacOS/quickaskai" &
+LOCALAPPDATA="$work" "$copy/Contents/MacOS/quickaskai" &
 pid=$!
 for i in {1..60}; do
   if grep -q 'Chat window ready' "$log" 2>/dev/null; then break; fi
@@ -42,3 +42,4 @@ cat "$log"
 grep -q 'Global shortcut registered' "$log"
 grep -q 'Chat window ready' "$log"
 echo "Chat startup and native shortcut registration passed."
+swift scripts/test-macos-shortcut.swift "$pid"

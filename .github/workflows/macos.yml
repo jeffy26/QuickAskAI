@@ -4,12 +4,21 @@ on:
   workflow_dispatch:
   push:
     branches: ['codex/macos-*']
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'engine/**'
+      - 'scripts/test-macos*'
+      - 'scripts/prepare-engine.mjs'
+      - '.github/workflows/macos.yml'
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'codex/macos-')
     strategy:
       fail-fast: false
       matrix:
@@ -30,15 +39,24 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: rustup default stable
       - run: npm ci
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v5
+        id: rust-cache
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target/release
-          key: quickask-mac-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: quickask-mac-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}-${{ github.sha }}
           restore-keys: quickask-mac-${{ runner.arch }}-
       - run: npm run package -- --ci
+      - uses: actions/cache/save@v5
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target/release
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}
       - run: bash scripts/test-macos.sh ${{ matrix.arch }}
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --release
       - run: node scripts/release.mjs stage ${{ matrix.platform }}
@@ -49,4 +67,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
-
+      - name: Offline chat, login, shortcuts and installer tests
+        if: ${{ !cancelled() }}
+        run: |
+          npm test
+          npm run test:setup
+          npm run test:ui
+          node scripts/test-login-navigation.mjs
+          node scripts/test-stream-transport.mjs
+          node scripts/test-message-interactions.mjs
+          npm run test:regressions

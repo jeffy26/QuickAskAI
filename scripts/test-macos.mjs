@@ -23,11 +23,19 @@ run("codesign", "--verify", "--deep", "--strict", bundle);
 for (const file of [join(bin, "quickaskai"), node]) {
   assert.equal(run("lipo", "-archs", file), arch);
   run("codesign", "--verify", "--strict", file);
-  const signature = run("codesign", "-d", "--entitlements", "-", file);
-  assert.match(
-    signature,
-    /<key>com\.apple\.security\.cs\.allow-jit<\/key>\s*<true\s*\/>/,
+  const entitlements = run(
+    "codesign",
+    "-d",
+    "--entitlements",
+    "-",
+    "--xml",
+    file,
   );
+  const plist = execFileSync("plutil", ["-convert", "json", "-o", "-", "-"], {
+    input: entitlements,
+    encoding: "utf8",
+  });
+  assert.equal(JSON.parse(plist)["com.apple.security.cs.allow-jit"], true);
 }
 assert.equal(run(node, "-p", "process.arch"), process.arch);
 console.log(
