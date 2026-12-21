@@ -1,0 +1,56 @@
+name: Isolate macOS login on 0.1.44
+on:
+  push:
+    branches: [codex/mac-engine-check]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, platform: darwin-aarch64, arch: arm64 }
+          - { runner: macos-15-intel, platform: darwin-x86_64, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Fetch previous package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.44 -p '*-${{ matrix.platform }}.app.tar.gz'
+          tar -xzf *.app.tar.gz
+          ditto QuickAskAI.app Fixed.app
+          codesign --force --sign - --options runtime --entitlements src-tauri/macos-entitlements.plist Fixed.app/Contents/MacOS/quickask-node
+          codesign --force --sign - --options runtime Fixed.app
+      - name: Original engine, persistent stdin, login handoff
+        continue-on-error: true
+        run: node scripts/test-macos.mjs QuickAskAI.app ${{ matrix.arch }}
+      - name: Same engine, allow-jit on Node only
+        run: node scripts/test-macos.mjs Fixed.app ${{ matrix.arch }}
+      - name: Native keyboard test on previous app
+        if: always()
+        run: |
+          QuickAskAI.app/Contents/MacOS/quickaskai --quickask-portable &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          sleep 4
+          swift scripts/test-macos-shortcut.swift "$pid"
+      - name: Browser regression suite
+        if: always()
+        run: |
+          npm ci
+          npm test
+          npm run test:setup
+          npm run test:ui
+          node scripts/test-login-navigation.mjs
+          node scripts/test-stream-transport.mjs
+          node scripts/test-message-interactions.mjs
+          npm run test:regressions
