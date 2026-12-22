@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import assert from "node:assert/strict";
 const read = (file) => readFileSync(file, "utf8");
@@ -92,6 +93,18 @@ if (operation === "check") {
     const dest = join(out, prefix + platform + suffix);
     assert.ok(statSync(source).size > 1_000_000);
     copyFileSync(source, dest);
+    if (suffix === ".dmg") {
+      // Tauri signs the .app and its helpers. Seal the final disk image too.
+      const existing = spawnSync("codesign", ["--display", dest]);
+      if (existing.error) throw existing.error;
+      if (existing.status !== 0) {
+        execFileSync("codesign", ["--sign", "-", "--timestamp=none", dest]);
+      }
+      execFileSync("codesign", ["--verify", "--strict", dest]);
+      execFileSync("codesign", ["--display", "--verbose=2", dest], {
+        stdio: "inherit",
+      });
+    }
     if (signed && suffix !== ".dmg") {
       verifyPackage(dest, read(source + ".sig").trim());
       copyFileSync(source + ".sig", dest + ".sig");

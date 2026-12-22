@@ -247,9 +247,10 @@ try {
   await openPreferences();
   await tabs.nth(1).click();
   await preferences.getByRole("button", { name: "Remove background" }).click();
-  await preferences
-    .locator('[data-wallpaper="custom"]')
-    .waitFor({ state: "detached" });
+  // The main view and the open settings panel each have a wallpaper.
+  await preferences.waitForFunction(
+    () => !document.querySelector('[data-wallpaper="custom"]'),
+  );
   await closePreferences();
   await preferences.reload();
   await openPreferences();

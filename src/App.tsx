@@ -42,7 +42,7 @@ import {
   type Message,
   type Settings,
 } from "./types";
-import { applyEvent, matchesShortcut } from "./state";
+import { applyEvent, matchesShortcut, shortcutLabel } from "./state";
 import { cleanQianwenHistory } from "./qianwenContent";
 import { AttachmentImage } from "./AttachmentImage";
 import { ShortcutRecorder } from "./ShortcutRecorder";
@@ -773,7 +773,7 @@ export default function App() {
                     </button>
                     <button
                       className="icon-button"
-                      title={t("新建对话") + " " + settings.newHotkey}
+                      title={t("新建对话") + " " + shortcutLabel(settings.newHotkey)}
                       onClick={newChat}
                     >
                       <Plus size={17} />
@@ -973,7 +973,7 @@ export default function App() {
               </button>
               <button onClick={newChat}>
                 <Plus size={13} />
-                {t("新对话")} <kbd>{settings.newHotkey}</kbd>
+                {t("新对话")} <kbd>{shortcutLabel(settings.newHotkey)}</kbd>
               </button>
             </div>
             <AnimatedRegion

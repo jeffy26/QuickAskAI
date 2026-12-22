@@ -21,6 +21,9 @@ base64 = "0.22"
 tauri-plugin-updater = "2.14.1"
 dirs = "7"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+semver = "1"
+
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
 windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_Globalization", "Win32_UI_WindowsAndMessaging"] }

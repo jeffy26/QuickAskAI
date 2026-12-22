@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/jeffy26/QuickAskAI/releases/latest) · [Report an issue](https://github.com/jeffy26/QuickAskAI/issues) · [MIT](LICENSE)
 
-Press **Ctrl + Alt + Space** from any app. Ask DeepSeek, Qwen or Doubao a question, paste a screenshot, then press **Esc** to get back to work. QuickAskAI can notify you when the reply is ready.
+Press **Control + Option + Space** on macOS or **Ctrl + Alt + Space** on Windows and Linux. Ask DeepSeek, Qwen or Doubao a question, paste a screenshot, then press **Esc** to get back to work. QuickAskAI can notify you when the reply is ready.
 
 ![QuickAskAI chat with a mountain wallpaper and a sample photo caption request](docs/images/chat-en.png)
 

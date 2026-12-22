@@ -2899,6 +2899,7 @@ dependencies = [
  "dirs",
  "regex",
  "rusqlite",
+ "semver",
  "serde",
  "serde_json",
  "tauri",
