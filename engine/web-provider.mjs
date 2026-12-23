@@ -154,7 +154,17 @@ export class WebProvider {
     }
     return state;
   }
-  async open(visible = false, initialUrl = "about:blank") {
+  async open(
+    visible = false,
+    initialUrl = "about:blank",
+    { requireHidden = false } = {},
+  ) {
+    // A completed handoff may still be cleaning up this provider's tab.
+    // Do not let it navigate away from a subsequent send or manual login.
+    if (this.handoffCleanup) {
+      await this.handoffCleanup;
+      this.handoffCleanup = null;
+    }
     if (this.context && this.context.browser()?.isConnected() === false) {
       this.context = null;
       this.page = null;
@@ -184,6 +194,9 @@ export class WebProvider {
           .waitForEvent("page", { timeout: 1500 })
           .catch(() => null);
       }
+      // Opening an extra native tab can raise the entire hidden browser.
+      if (requireHidden && !this.page)
+        throw Error("后台网页尚未就绪，请重新检查连接后再交接。");
       this.page ||= await this.context.newPage();
     }
     this.page.setDefaultTimeout(15000);
@@ -193,9 +206,14 @@ export class WebProvider {
     // managedVisible only records our last command, not the user's actions.
     if (
       this.context.setVisible &&
-      (visible || recovered || this.context.managedVisible !== visible)
+      (visible ||
+        requireHidden ||
+        recovered ||
+        this.context.managedVisible !== visible)
     ) {
       const applied = await setBrowserVisibility(this.context, visible);
+      if (requireHidden && !applied)
+        throw Error("无法隐藏专属浏览器，已停止交接，未发送摘要。");
       if (visible && !applied)
         throw new Error("无法显示登录窗口，请再次连接；登录资料已保留。");
     }

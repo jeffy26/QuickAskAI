@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { ensureFresh } from "./handoff.mjs";
 import { WebProvider } from "./web-provider.mjs";
 import { CompletionStream } from "./protocol.mjs";
 import { renderDeepSeekFragments } from "./deepseek-references.mjs";
@@ -169,6 +170,7 @@ export class DeepSeek extends WebProvider {
     };
     try {
       await this.ready(remoteId, notify);
+      await ensureFresh(this.page, task);
       this.emit({ kind: "connection", status: "ready" });
       if (this.cancelled) {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
@@ -248,6 +250,7 @@ export class DeepSeek extends WebProvider {
       await this.confirmLogin();
       await this.ensureEditor(() => this.cancelled);
       if (this.cancelled) throw new Error("已取消，未发送消息。");
+      await ensureFresh(this.page, task);
       notify({ kind: "prepared" });
       submitted = true;
       capture.armed = true;

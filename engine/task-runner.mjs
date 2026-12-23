@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { summarize } from "./handoff.mjs";
 export class TaskRunner {
   constructor(providers, emit) {
     this.providers = providers;
@@ -185,7 +186,38 @@ export class TaskRunner {
       this.pump();
     }
   }
+  async summarize(params) {
+    const source = this.provider(params.provider);
+    if (
+      !params.requestId ||
+      typeof params.text !== "string" ||
+      !params.text.trim() ||
+      typeof params.thinking !== "boolean" ||
+      this.running ||
+      this.controlBusy
+    )
+      throw Error("请等待当前操作结束。");
+    const job = { requestId: params.requestId, cancelled: false };
+    this.summaryJob = job;
+    this.controlBusy = true;
+    clearTimeout(this.idle);
+    try {
+      if (this.warming) await this.warming;
+      if (job.cancelled) throw Error("已取消");
+      return await summarize(source, params, job, this.emit);
+    } finally {
+      this.summaryJob = null;
+      this.controlBusy = false;
+      this.scheduleIdle();
+      this.pump();
+    }
+  }
   async cancel(requestId) {
+    if (this.summaryJob && this.summaryJob.requestId === requestId) {
+      this.summaryJob.cancelled = true;
+      await this.summaryJob.cancel?.();
+      return;
+    }
     const index = this.queue.findIndex((t) => t.requestId === requestId);
     if (index >= 0) {
       this.recent.delete(this.seen.get(requestId));

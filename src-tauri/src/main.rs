@@ -390,6 +390,10 @@ async fn rpc(app: &tauri::AppHandle, method: &str, params: Value) -> Result<Valu
                 };
                 if let Ok(v) = serde_json::from_str::<Value>(&line) {
                     if let Some(e) = v.get("event") {
+                        if e["kind"] == "handoff" {
+                            let _ = app2.emit_to("main", "engine-event", e);
+                            continue;
+                        }
                         preparation_event(&app2, e);
                         stream_events.dispatch(
                             e,
@@ -536,6 +540,7 @@ async fn engine_call(
         "initialize",
         "login",
         "showPage",
+        "summarize",
         "check",
         "send",
         "cancel",
@@ -546,7 +551,7 @@ async fn engine_call(
     {
         return Err("Unsupported command".into());
     }
-    if method == "send" || (method == "warm" && params["conversationId"].is_string()) {
+    if method == "send" || method == "summarize" || (method == "warm" && params["conversationId"].is_string()) {
         let state = app.state::<State>();
         let id = params["conversationId"].as_str().ok_or("缺少会话标识")?;
         let raw: String = state
@@ -563,7 +568,12 @@ async fn engine_call(
             return Err("供应商与会话不匹配，未发送消息".into());
         }
         params["provider"] = json!(provider);
-        params["remoteConversationId"] = conversation["remoteConversationId"].clone();
+        if method == "summarize" {
+            params["sourceRemoteId"] = conversation["remoteConversationId"].clone();
+            params["remoteConversationId"] = Value::Null;
+        } else {
+            params["remoteConversationId"] = conversation["remoteConversationId"].clone();
+        }
     }
     // Record visibility before the RPC: the worker can open a browser before
     // the enqueue acknowledgement. Only refocus panels the user kept open.

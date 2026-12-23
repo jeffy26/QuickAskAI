@@ -62,6 +62,8 @@ async function command(method, params = {}) {
       );
     case "send":
       return runner.submit(params);
+    case "summarize":
+      return runner.summarize(params);
     case "cancel":
       await runner.cancel(params.requestId);
       return {};

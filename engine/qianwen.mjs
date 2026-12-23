@@ -1,4 +1,5 @@
 import { clearPromotions } from "./page-recovery.mjs";
+import { ensureFresh } from "./handoff.mjs";
 import { join } from "node:path";
 import { WebProvider, delay, restrictionFromText } from "./web-provider.mjs";
 import { QianwenCapture } from "./qianwen-capture.mjs";
@@ -227,6 +228,7 @@ export class Qianwen extends WebProvider {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
         return;
       }
+      await ensureFresh(this.page, task);
       progress.phase("mode");
       await this.setThinking(thinking, cancelled);
       await this.ensureEditor(cancelled);
@@ -282,6 +284,7 @@ export class Qianwen extends WebProvider {
         stableMs: 0,
         timeout: 3000,
       });
+      await ensureFresh(this.page, task);
       notify({ kind: "prepared" });
       progress.phase("submitting");
       notify({ kind: "generating" });

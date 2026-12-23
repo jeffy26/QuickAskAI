@@ -1,4 +1,5 @@
 import { clearPromotions } from "./page-recovery.mjs";
+import { ensureFresh } from "./handoff.mjs";
 import { join } from "node:path";
 import { WebProvider, delay, restrictionFromText } from "./web-provider.mjs";
 import { DoubaoCapture } from "./doubao-capture.mjs";
@@ -370,6 +371,7 @@ export class Doubao extends WebProvider {
         return;
       }
       const options = { cancelled: () => this.cancelled, mark: progress.mark };
+      await ensureFresh(this.page, task);
       progress.phase("mode");
       await this.setThinking(task.thinking !== false, options.cancelled);
       await this.ensureEditor(options.cancelled);
@@ -418,6 +420,7 @@ export class Doubao extends WebProvider {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
         return;
       }
+      await ensureFresh(this.page, task);
       notify({ kind: "prepared" });
       progress.phase("submitting");
       capture.armed = true;
