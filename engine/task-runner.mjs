@@ -129,7 +129,11 @@ export class TaskRunner {
     if (this.settings.memoryMode !== "ready")
       this.idle = setTimeout(() => this.close(), 600000).unref();
   }
-  async warm(id, remoteId, thinking) {
+  async warm(id, remoteId, thinking, loginOnly = false) {
+    // A platform switch during another provider's check must not lose the
+    // request. Sends and explicit controls still take priority.
+    if (loginOnly && this.warming && this.warmingProvider !== id)
+      await this.warming;
     if (this.running || this.controlBusy || this.warming)
       return { skipped: true };
     const provider = this.provider(id);
@@ -143,6 +147,10 @@ export class TaskRunner {
     clearTimeout(this.idle);
     const warming = Promise.resolve()
       .then(async () => {
+        if (loginOnly) {
+          await provider.check({ refresh: true });
+          return;
+        }
         await provider.ready(remoteId);
         if (typeof thinking === "boolean" && provider.setThinking)
           await provider.setThinking(thinking);
@@ -152,10 +160,14 @@ export class TaskRunner {
         () => ({ warmed: false }),
       );
     this.warming = warming;
+    this.warmingProvider = id;
     try {
       return await warming;
     } finally {
-      if (this.warming === warming) this.warming = null;
+      if (this.warming === warming) {
+        this.warming = null;
+        this.warmingProvider = null;
+      }
       if (!this.running && !this.controlBusy) this.scheduleIdle();
     }
   }

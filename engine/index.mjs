@@ -58,6 +58,7 @@ async function command(method, params = {}) {
         params.provider,
         params.remoteConversationId,
         params.thinking,
+        params.loginOnly === true,
       );
     case "send":
       return runner.submit(params);

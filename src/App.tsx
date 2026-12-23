@@ -31,6 +31,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save } from "@tauri-apps/plugin-dialog";
 import { call, desktop } from "./bridge";
+import { hasCachedLogin, recordConnection } from "./loginCache";
 import {
   providerNames,
   providers,
@@ -117,11 +118,13 @@ export default function App() {
       ? (saved as Provider)
       : "deepseek";
   });
-  const [connections, setConnections] = useState<Record<Provider, string>>({
-    deepseek: "unchecked",
-    qianwen: "unchecked",
-    doubao: "unchecked",
-  });
+  const [connections, setConnections] = useState<Record<Provider, string>>(
+    () => ({
+      deepseek: hasCachedLogin("deepseek") ? "ready" : "unchecked",
+      qianwen: hasCachedLogin("qianwen") ? "ready" : "unchecked",
+      doubao: hasCachedLogin("doubao") ? "ready" : "unchecked",
+    }),
+  );
   const connection = connections[provider];
   const loginRequired = connection === "needs_login";
   const setConnection = (status: string, target: Provider = provider) =>
@@ -188,34 +191,36 @@ export default function App() {
   } = useReplyScene(current?.messages.at(-1));
   const expanded = !!current && current.messages.length > 0;
   useEffect(() => {
-    if (!desktop || provider === "deepseek" || working || busy(current?.status))
+    if (
+      !desktop ||
+      hasCachedLogin(provider)
+    )
       return;
     const timer = setTimeout(() => {
-      call<{ warmed?: boolean }>("engine_call", {
+      if (
+        sending.current ||
+        hasCachedLogin(provider)
+      )
+        return;
+      setConnections((old) =>
+        old[provider] === "ready" ? { ...old, [provider]: "checking" } : old,
+      );
+      call<{ warmed?: boolean; skipped?: boolean }>("engine_call", {
         method: "warm",
-        params: {
-          provider,
-          thinking,
-          ...(current
-            ? {
-                conversationId: current.id,
-                remoteConversationId: current.remoteConversationId,
-              }
-            : {}),
-        },
+        params: { provider, loginOnly: true },
       })
+        .catch(() => ({ warmed: false }))
         .then((result) => {
-          if (result?.warmed === false)
+          if (!result?.warmed)
             setConnections((previous) =>
-              previous[provider] === "connecting"
-                ? { ...previous, [provider]: "offline" }
+              ["connecting", "checking"].includes(previous[provider])
+                ? { ...previous, [provider]: "unchecked" }
                 : previous,
             );
-        })
-        .catch(() => {});
+        });
     }, 120);
     return () => clearTimeout(timer);
-  }, [provider, selected, wakeCount, working, thinking]);
+  }, [provider, wakeCount]);
   useEffect(() => {
     if (!notice || noticeKind === "error") return;
     const timer = setTimeout(
@@ -397,6 +402,7 @@ export default function App() {
         }
         if (e.kind === "connection") {
           if (!e.provider && e.status === "offline") {
+            providers.forEach((p) => recordConnection(p, "offline"));
             setConnections({
               deepseek: "offline",
               qianwen: "offline",
@@ -406,6 +412,7 @@ export default function App() {
             return;
           }
           const target = e.provider || "deepseek";
+          recordConnection(target, e.status || "offline");
           setConnections((s) => ({ ...s, [target]: e.status || "offline" }));
           if (
             e.detail &&
@@ -416,6 +423,7 @@ export default function App() {
           return;
         }
         if (e.kind === "fatal") {
+          providers.forEach((p) => recordConnection(p, "offline"));
           setConnections({
             deepseek: "offline",
             qianwen: "offline",
@@ -551,6 +559,7 @@ export default function App() {
         params: { provider },
       });
       setConnection("ready");
+      recordConnection(provider, "ready");
       setIssues((old) => ({ ...old, [provider]: undefined }));
       if (result?.warning) showNotice(result.warning, "info");
     } catch (e) {

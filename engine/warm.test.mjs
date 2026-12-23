@@ -2,6 +2,34 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TaskRunner } from "./task-runner.mjs";
 const tick = () => new Promise((r) => setImmediate(r));
+test("an expired login check refreshes once without switching mode or sending", async () => {
+  let finish;
+  const calls = [];
+  const provider = {
+    ready() {
+      calls.push("navigate");
+    },
+    setThinking() {
+      calls.push("mode");
+    },
+    check(options) {
+      calls.push(options);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  };
+  const runner = new TaskRunner({ doubao: provider }, () => {});
+  runner.settings.memoryMode = "ready";
+  const pending = runner.warm("doubao", undefined, true, true);
+  await tick();
+  assert.deepEqual(await runner.warm("doubao", undefined, true, true), {
+    skipped: true,
+  });
+  finish();
+  assert.deepEqual(await pending, { warmed: true });
+  assert.deepEqual(calls, [{ refresh: true }]);
+});
 test("page recovery keeps warmup away and allows an explicit unsent retry", async () => {
   let sends = 0;
   const provider = {

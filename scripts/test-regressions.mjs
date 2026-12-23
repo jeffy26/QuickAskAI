@@ -388,6 +388,29 @@ try {
   await footer.getByRole("button", { name: "重新检查" }).click();
   await footer.getByText("已登录", { exact: true }).waitFor();
   assert.equal(await page.locator(".notice").count(), 0);
+  const probes = () => page.evaluate(() => window.fixture.calls.filter(c =>
+    c.args.method === "warm" && c.args.params.provider === "deepseek" &&
+    c.args.params.loginOnly).length);
+  const beforeWake = await probes();
+  await page.evaluate(() => window.fixture.show());
+  await page.waitForTimeout(280);
+  assert.equal(await probes(), beforeWake, "fresh login skips a wake probe");
+  await page.evaluate(() => {
+    localStorage.setItem("quickask-login-checked-deepseek", String(Date.now() - 14_400_000));
+    return window.fixture.show();
+  });
+  await page.waitForFunction(previous => window.fixture.calls.filter(c =>
+    c.args.method === "warm" && c.args.params.provider === "deepseek" &&
+    c.args.params.loginOnly).length === previous + 1, beforeWake);
+  for (const [status, label] of [["network_error","网络异常"],["page_error","网页异常"]]) {
+    await page.evaluate(status => window.fixture.event({kind:"connection", provider:"deepseek", status}),status);
+    await footer.getByText(label,{exact:true}).waitFor();
+    assert.equal(await footer.getByRole("button",{name:"登录 DeepSeek"}).count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("quickask-login-checked-deepseek")),null);
+    await footer.getByRole("button",{name:"重新检查"}).click();
+    await footer.getByText("已登录", { exact: true }).waitFor();
+  }
+  console.log("Login cache passed: wake before/after four hours and distinct page/network recovery.");
   await page.getByLabel("设置", { exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "设置" });
   await dialog.waitFor();
