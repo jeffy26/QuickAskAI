@@ -1228,10 +1228,36 @@ try {
       kind: "error",
       status: "not_sent",
       detail: "测试未发送",
+      pageIssue: {
+        image: document
+          .createElement("canvas")
+          .toDataURL("image/jpeg")
+          .split(",")[1],
+      },
     });
   });
   await page.waitForFunction(
     () => document.querySelector("textarea").value === "豆包继续对话",
+  );
+  await page.locator(".page-thumbnail").click();
+  await page.locator(".page-recovery dialog[open] img").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".page-recovery dialog").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "打开网页处理" }).click();
+  await page.waitForFunction(() =>
+    window.fixture.calls.some(
+      (c) =>
+        c.args.method === "showPage" && c.args.params.provider === "doubao",
+    ),
+  );
+  await page
+    .locator(".page-recovery")
+    .getByRole("button", { name: "重新检查" })
+    .click();
+  await page.locator(".page-recovery").waitFor({ state: "hidden" });
+  assert.equal(
+    await page.getByLabel("提问输入框").inputValue(),
+    "豆包继续对话",
   );
   await page.reload();
   await page.getByRole("button", { name: "豆包", exact: true }).waitFor();

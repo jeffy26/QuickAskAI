@@ -2,6 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TaskRunner } from "./task-runner.mjs";
 const tick = () => new Promise((r) => setImmediate(r));
+test("page recovery keeps warmup away and allows an explicit unsent retry", async () => {
+  let sends = 0;
+  const provider = {
+    assertAvailable() {},
+    async ready() {
+      throw Error("unexpected navigation");
+    },
+    async generate(task, notify) {
+      sends++;
+      this.needsAttention = true;
+      notify({ kind: "error", status: "not_sent", pageIssue: {} });
+    },
+    async close() {},
+  };
+  const runner = new TaskRunner({ doubao: provider }, () => {});
+  const task = { provider: "doubao", text: "same draft", conversationId: "c" };
+  runner.submit({ ...task, requestId: "first" });
+  await tick();
+  assert.equal((await runner.warm("doubao")).skipped, true);
+  assert.equal(sends, 1);
+  runner.submit({ ...task, requestId: "second" });
+  await tick();
+  assert.equal(sends, 2);
+  await runner.close();
+});
 test("cancelling while warmup is pending never sends the question afterward", async () => {
   let release,
     sends = 0;

@@ -16,6 +16,13 @@ export class DeepSeek extends WebProvider {
     });
     this.cancelled = false;
   }
+  loginPrompt() {
+    return super.loginPrompt().or(
+      this.page.getByRole("button", {
+        name: /^(登录|立即登录|Log in|Sign in)$/i,
+      }),
+    );
+  }
   async ready(remoteId, notify) {
     this.assertAvailable();
     await this.open();
@@ -43,21 +50,8 @@ export class DeepSeek extends WebProvider {
       remoteId ? `${origin}/a/chat/s/${encodeURIComponent(remoteId)}` : origin,
       { waitUntil: "domcontentloaded" },
     );
-    await this.inspectRestriction();
-    try {
-      await this.page.locator(input).first().waitFor({ timeout: 20000 });
-    } catch {
-      this.emit({
-        kind: "connection",
-        status: "needs_login",
-        detail: "登录失效或需要人工验证，请重新连接。",
-      });
-      const title = await this.page.title().catch(() => "页面未就绪");
-      const path = new URL(this.page.url()).pathname;
-      throw new Error(
-        `DeepSeek 页面未就绪：${title}（${path}）。请在右下角登录并完成验证。`,
-      );
-    }
+    await this.waitForComposer();
+    await this.confirmLogin();
     if (remoteId && !this.page.url().includes(`/s/${remoteId}`))
       throw new Error("官网会话不可访问，已保留本地记录，请新建对话。");
     if (history) {
@@ -181,6 +175,7 @@ export class DeepSeek extends WebProvider {
         return;
       }
       // Do not silently modify the service's mode unless it is explicitly requested.
+      await this.ensureEditor(() => this.cancelled);
       if (task.thinking !== undefined) await this.setThinking(task.thinking);
       if (task.attachments?.length) {
         const files = this.page.locator('input[type="file"]');
@@ -250,6 +245,8 @@ export class DeepSeek extends WebProvider {
       );
       notify({ kind: "generating" });
       await this.inspectRestriction();
+      await this.confirmLogin();
+      await this.ensureEditor(() => this.cancelled);
       if (this.cancelled) throw new Error("已取消，未发送消息。");
       notify({ kind: "prepared" });
       submitted = true;
@@ -284,7 +281,9 @@ export class DeepSeek extends WebProvider {
       notify({
         kind: "error",
         detail: err.message,
-        status: submitted ? "uncertain" : "error",
+        status: submitted ? "uncertain" : "not_sent",
+        pageIssue:
+          !submitted && !this.cancelled ? await this.pageIssue(err) : undefined,
       });
     } finally {
       capture?.dispose();

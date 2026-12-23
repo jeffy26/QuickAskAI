@@ -34,6 +34,7 @@ try {
             for(const label of ['快速',${JSON.stringify(expected)}]){
               const item=document.createElement('button');item.setAttribute('role',${JSON.stringify(role)});
               item.textContent=label;
+              if(label==="专家") item.append(" 即将升级到工作模式");
               const template=document.createElement('template');
               template.innerHTML='<button ${optionAttributes}></button>';
               for(const attr of template.content.firstChild.attributes)item.setAttribute(attr.name,attr.value);
@@ -45,6 +46,7 @@ try {
         })();</script>`);
     };
     await fixture();
+    if (Provider === Doubao) await page.locator("#model").click();
     await provider.setThinking(true);
     assert.equal(await page.locator("#model").innerText(), expected);
     await provider.setThinking(true);

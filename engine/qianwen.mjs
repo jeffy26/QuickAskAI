@@ -1,3 +1,4 @@
+import { clearPromotions } from "./page-recovery.mjs";
 import { join } from "node:path";
 import { WebProvider, delay, restrictionFromText } from "./web-provider.mjs";
 import { QianwenCapture } from "./qianwen-capture.mjs";
@@ -13,34 +14,6 @@ import {
 const origin = "https://www.qianwen.com";
 const input = '[role="textbox"][contenteditable="true"]:visible';
 const reasoningGraceMs = 600;
-
-async function closeMembershipOffer(page, cancelled) {
-  const offer = page.getByRole("dialog").filter({
-    has: page.getByRole("heading", { name: /会员限时大优惠/ }),
-    hasText: "立即体验",
-  });
-  const close = offer.getByRole("button", { name: "关闭", exact: true });
-  if ((await close.count()) !== 1) return;
-  try {
-    if (
-      await offer.evaluateAll(
-        (nodes) => nodes.length === 1 && nodes[0].dataset.state !== "closed",
-      )
-    ) {
-      await clickWebsiteControl(page, {
-        locator: close,
-        cancelled,
-        label: "千问会员优惠关闭按钮",
-      });
-    }
-    // The page restores the composer's accessibility after the exit animation.
-    await offer.waitFor({ state: "hidden", timeout: 1500 });
-  } catch (error) {
-    if (cancelled()) throw error;
-    if (await offer.count())
-      throw Error("千问会员优惠弹窗仍遮挡输入区，未发送消息。内容已保留。");
-  }
-}
 
 // The newer toggle keeps its label in both states. Older clients display
 // the active mode as the label of a menu button.
@@ -69,14 +42,19 @@ export class Qianwen extends WebProvider {
     });
     this.cancelled = false;
   }
-  async loggedIn() {
-    return (
-      (await this.page.locator(input).count()) > 0 &&
-      (await this.page
-        .getByText("登录", { exact: true })
-        .filter({ visible: true })
-        .count()) === 0
-    );
+  loginPrompt() {
+    return super
+      .loginPrompt()
+      .or(
+        this.page
+          .getByText("登录", { exact: true })
+          .filter({ visible: true })
+          .and(
+            this.page.locator(
+              ":not(.qk-markdown *, .chat-round *, [contenteditable], [contenteditable] *)",
+            ),
+          ),
+      );
   }
   async showLogin() {
     await this.page.locator(input).first().waitFor();
@@ -98,16 +76,8 @@ export class Qianwen extends WebProvider {
       phase("navigating");
       await this.page.goto(target, { waitUntil: "domcontentloaded" });
     }
-    await this.page.locator(input).first().waitFor({ timeout: 20000 });
-    await this.inspectRestriction();
-    if (!(await this.loggedIn())) {
-      this.emit({
-        kind: "connection",
-        status: "needs_login",
-        detail: "请先连接千问完成登录。",
-      });
-      throw new Error("千问尚未登录，请在右下角登录。");
-    }
+    await this.waitForComposer();
+    await this.confirmLogin();
     this.emit({ kind: "connection", status: "ready" });
     if (
       remoteId &&
@@ -141,7 +111,7 @@ export class Qianwen extends WebProvider {
         name: /^(快速|思考研究)$/,
       })
       .filter({ visible: true });
-    const dismissOffer = () => closeMembershipOffer(this.page, cancelled);
+    const dismissOffer = () => clearPromotions(this.page, cancelled);
     const deadline = Date.now() + 5000;
     let state;
     do {
@@ -259,6 +229,7 @@ export class Qianwen extends WebProvider {
       }
       progress.phase("mode");
       await this.setThinking(thinking, cancelled);
+      await this.ensureEditor(cancelled);
       if (task.attachments?.length) notify({ kind: "uploading" });
       const sources = await uploadQianwenImages(this.page, task.attachments, {
         cancelled: () => this.cancelled,
@@ -303,6 +274,7 @@ export class Qianwen extends WebProvider {
         return;
       }
       // Image upload and restored drafts can change the selected mode.
+      await this.confirmLogin();
       await this.setThinking(thinking, cancelled);
       await waitForQianwenImages(this.page, task.attachments?.length || 0, {
         cancelled: () => this.cancelled,
@@ -322,7 +294,7 @@ export class Qianwen extends WebProvider {
           ? `/chat/${encodeURIComponent(task.remoteConversationId)}`
           : undefined,
         cancelled,
-        onBlocked: () => closeMembershipOffer(this.page, cancelled),
+        onBlocked: () => clearPromotions(this.page, cancelled),
       });
       clicked = true;
       const started = Date.now(),
@@ -465,6 +437,8 @@ export class Qianwen extends WebProvider {
             ? "千问官网尚未接受输入，消息未发送。内容已保留，请重试。"
             : error.message,
         status: submitted || clicked ? "uncertain" : "not_sent",
+        pageIssue:
+          !submitted && !clicked ? await this.pageIssue(error) : undefined,
       });
     } finally {
       clearTimeout(emitTimer);

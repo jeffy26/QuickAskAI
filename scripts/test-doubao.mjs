@@ -170,7 +170,8 @@ try {
         : send(method, params);
     return session;
   };
-  provider = new Doubao(dir, () => {});
+  const connections = [];
+  provider = new Doubao(dir, (event) => connections.push(event.status));
   provider.context = context;
   provider.page = page;
   provider.open = async () => {
@@ -239,8 +240,40 @@ try {
   await page.evaluate(() => window.openDialog(false));
   events = await run("B", "未知弹窗挡住时保留草稿", [], false);
   assert.equal(events.at(-1).status, "not_sent");
+  assert.ok(events.at(-1).pageIssue?.image?.startsWith("/9j/"));
+  assert.equal(connections.at(-1), "page_error");
   assert.equal(await page.evaluate(() => window.otherDismissals), 0);
   assert.equal(posts.length, 3);
+  await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    dialog.querySelector("p").textContent = "下载电脑版 使用完整功能 下次提醒我";
+  });
+  await provider.ensureEditor();
+  assert.equal(await page.evaluate(() => window.otherDismissals), 1);
+  assert.equal(posts.length, 3);
+  await page.evaluate(() => {
+    window.openDialog(true);
+    document.querySelector('[role="dialog"]').prepend("请先登录验证");
+  });
+  await assert.rejects(provider.ensureEditor(), /弹窗/);
+  assert.equal(await page.evaluate(() => window.offerDismissals), 2);
+  await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    dialog.firstChild.remove();
+    dialog.querySelector('[aria-label="关闭"]').remove();
+    dialog.querySelector("button:last-child").onclick = () => {
+      document.querySelector('[data-slot="dialog-overlay"]').remove();
+      dialog.remove();
+    };
+  });
+  await provider.ensureEditor();
+  assert.equal(posts.length, 3);
+  await context.setOffline(true);
+  events = await run("B", "断网时不能使用旧的登录检测结果", [], false);
+  assert.equal(events.at(-1).status, "not_sent");
+  assert.equal(connections.at(-1), "network_error");
+  assert.equal(posts.length, 3);
+  await context.setOffline(false);
   console.log(
     "Doubao promotion regression passed: same-conversation follow-up, late promotion, one POST per turn, unknown dialog left intact.",
   );
@@ -361,6 +394,7 @@ try {
   loggedIn = false;
   events = await run(undefined, "未登录不发送");
   assert.equal(events.at(-1).status, "not_sent");
+  assert.equal(connections.at(-1), "needs_login");
   assert.equal(posts.length, before);
   loggedIn = true;
   mode = "cancel";
@@ -388,6 +422,7 @@ try {
   mode = "wrong-session";
   events = await run("A", "错误会话标识");
   assert.equal(events.at(-1).status, "uncertain");
+  assert.equal(events.at(-1).pageIssue, undefined);
   assert.ok(!events.some((e) => e.remoteConversationId === "WRONG"));
   mode = "denied";
   events = await run("A", "服务限制");

@@ -78,6 +78,8 @@ const loginLabels: Record<string, string> = {
   restricted: "已暂停",
   unchecked: "登录状态待确认",
   offline: "未连接",
+  page_error: "网页异常",
+  network_error: "网络异常",
 };
 function Brand() {
   return (
@@ -97,6 +99,10 @@ export default function App() {
   const t = (key: string) => translate(settings.language, key);
   const [history, setHistory] = useState<Conversation[]>([]);
   const [cache, setCache] = useState<Record<string, Conversation>>({});
+  // Screenshots are never included in saved conversations or exports.
+  const [issues, setIssues] = useState<
+    Partial<Record<Provider, { requestId: string; image?: string }>>
+  >({});
   const [selected, setSelected] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -166,6 +172,10 @@ export default function App() {
   const scrollIndex = useRef(0);
   const [wakeCount, setWakeCount] = useState(0);
   const current = selected ? cache[selected] : undefined;
+  const issue =
+    issues[provider]?.requestId === current?.messages.at(-1)?.requestId
+      ? issues[provider]
+      : undefined;
   const {
     hidden,
     playing,
@@ -377,6 +387,14 @@ export default function App() {
     if (!desktop) return;
     const pending = [
       listen<EngineEvent>("engine-event", ({ payload: e }) => {
+        if (e.provider && e.requestId && (e.pageIssue || e.kind === "queued")) {
+          const target = e.provider;
+          const issue = e.pageIssue && {
+            requestId: e.requestId,
+            image: e.pageIssue.image,
+          };
+          setIssues((old) => ({ ...old, [target]: issue }));
+        }
         if (e.kind === "connection") {
           if (!e.provider && e.status === "offline") {
             setConnections({
@@ -491,7 +509,14 @@ export default function App() {
   }, [persistDraft, newChat, refresh, hidePanel, resumeScene, choose]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.isComposing || settingsOpen || exportOpen || menuOpen) return;
+      if (
+        e.isComposing ||
+        settingsOpen ||
+        exportOpen ||
+        menuOpen ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       if (matchesShortcut(e, state.current.settings.newHotkey)) {
         e.preventDefault();
         newChat();
@@ -526,21 +551,32 @@ export default function App() {
         params: { provider },
       });
       setConnection("ready");
+      setIssues((old) => ({ ...old, [provider]: undefined }));
       if (result?.warning) showNotice(result.warning, "info");
     } catch (e) {
       setConnections((s) => ({
         ...s,
-        [provider]:
-          s[provider] === "needs_login"
-            ? "needs_login"
-            : check || s[provider] === "restricted"
-              ? "restricted"
-              : "offline",
+        [provider]: ["login", "checking", "connecting"].includes(s[provider])
+          ? connection === "restricted"
+            ? "restricted"
+            : "offline"
+          : s[provider],
       }));
       showNotice(String(e));
     } finally {
       setWorking(false);
       input.current?.focus({ preventScroll: true });
+    }
+  }
+  async function showPage() {
+    setWorking(true);
+    setNotice("");
+    try {
+      await call("engine_call", { method: "showPage", params: { provider } });
+    } catch (error) {
+      showNotice(String(error));
+    } finally {
+      setWorking(false);
     }
   }
   async function addFiles(files: File[]) {
@@ -790,6 +826,16 @@ export default function App() {
                 </header>
                 <ConversationPane
                   key={selected}
+                  recovery={
+                    issue
+                      ? {
+                          image: issue.image,
+                          disabled: actionBusy,
+                          open: showPage,
+                          check: () => connect(true),
+                        }
+                      : undefined
+                  }
                   messages={current?.messages || []}
                   collapseThroughMessageId={collapseThroughMessageId}
                   provider={current?.provider || provider}
@@ -1103,16 +1149,29 @@ export default function App() {
                 {t("登录")}
               </button>
             )}
-            {connection === "restricted" && (
+            {connection === "page_error" && !issue && (
               <button
                 className="footer-login"
                 type="button"
                 disabled={actionBusy}
-                onClick={() => connect(true)}
+                onClick={showPage}
               >
-                {t("重新检查")}
+                {t("打开网页处理")}
               </button>
             )}
+            {!issue &&
+              ["restricted", "network_error", "page_error"].includes(
+                connection,
+              ) && (
+                <button
+                  className="footer-login"
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={() => connect(true)}
+                >
+                  {t("重新检查")}
+                </button>
+              )}
             <button
               className="icon-button"
               title={t("设置")}

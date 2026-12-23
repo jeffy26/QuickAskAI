@@ -50,6 +50,7 @@ async function command(method, params = {}) {
         protocol: 1,
       };
     case "login":
+    case "showPage":
     case "check":
       return runner.control(params.provider, method);
     case "warm":

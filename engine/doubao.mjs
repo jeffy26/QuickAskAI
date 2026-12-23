@@ -1,3 +1,4 @@
+import { clearPromotions } from "./page-recovery.mjs";
 import { join } from "node:path";
 import { WebProvider, delay, restrictionFromText } from "./web-provider.mjs";
 import { DoubaoCapture } from "./doubao-capture.mjs";
@@ -10,7 +11,6 @@ import {
   doubaoStop,
   doubaoComposerState,
   doubaoPageRound,
-  closeDoubaoDownloadOffer,
 } from "./doubao-page.mjs";
 import {
   uploadDoubaoImages,
@@ -68,6 +68,27 @@ export class Doubao extends WebProvider {
   }
   async loggedIn() {
     return (await this.loginState()).loggedIn;
+  }
+  loginPrompt() {
+    return super
+      .loginPrompt()
+      .or(this.page.locator('[data-testid="to_login_button"]:visible'))
+      .or(
+        this.page
+          .locator('[role="dialog"]:visible')
+          .filter({ hasText: /扫码登录|手机号登录/ }),
+      );
+  }
+  async confirmLogin() {
+    await this.page
+      .locator(
+        '[data-testid="to_login_button"],[data-testid="chat_header_avatar_button"]',
+      )
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 10000 });
+    await this.inspectRestriction();
+    await super.confirmLogin();
   }
   async showLogin() {
     const button = this.page
@@ -137,23 +158,8 @@ export class Doubao extends WebProvider {
       phase("navigating");
       await this.page.goto(target, { waitUntil: "domcontentloaded" });
     }
-    await this.page.locator(doubaoInput).first().waitFor({ timeout: 20000 });
-    await this.page
-      .locator(
-        '[data-testid="to_login_button"],[data-testid="chat_header_avatar_button"]',
-      )
-      .filter({ visible: true })
-      .first()
-      .waitFor({ timeout: 20000 });
-    await this.inspectRestriction();
-    if (!(await this.loggedIn())) {
-      this.emit({
-        kind: "connection",
-        status: "needs_login",
-        detail: "请连接豆包并完成网页登录。",
-      });
-      throw new Error("豆包尚未登录，请在右下角登录。");
-    }
+    await this.waitForComposer();
+    await this.confirmLogin();
     if (remoteId && this.remoteId() !== remoteId)
       throw new Error("豆包官网历史会话不可访问，未自动新建或发送。");
     if (!remoteId && this.remoteId())
@@ -176,39 +182,66 @@ export class Doubao extends WebProvider {
           : 300,
     };
   }
-  async setThinking(on) {
+  async setThinking(on, cancelled = () => false) {
     const control = this.page.locator(
       '[data-testid="chat_input_action_model"]',
     );
-    await control.waitFor({ timeout: 15000 });
+    // The initial skeleton has the same test id, but no mode label yet.
+    await control.filter({ hasText: /\S/ }).waitFor({ timeout: 15000 });
     const expected = on ? "专家" : "快速";
-    if ((await control.innerText()).trim() === expected) return;
-    await clickWebsiteControl(this.page, {
-      locator: control,
-      label: "豆包模式按钮",
-    });
-    const option = this.page.getByRole("menuitem", {
-      name: expected,
-      exact: true,
-    });
-    await option.waitFor({ timeout: 5000 });
-    const dataDisabled = await option.getAttribute("data-disabled");
-    if (
-      (dataDisabled !== null &&
-        dataDisabled.trim().toLowerCase() !== "false") ||
-      (await option.getAttribute("aria-disabled")) === "true"
-    )
-      throw new Error(`豆包当前账号无法使用${expected}模式，未发送消息。`);
-    await clickWebsiteControl(this.page, {
-      locator: option,
-      label: "豆包模式选项",
-    });
-    const end = Date.now() + 5000;
-    while (Date.now() < end) {
-      if ((await control.innerText()).trim() === expected) return;
-      await delay(25);
+    // The accessible name also contains the subheading, e.g.
+    // "专家 即将升级到工作模式". Only match a complete primary label.
+    const menu = this.page
+      .getByRole("menu")
+      .filter({
+        has: this.page
+          .locator("[data-model-menu-scroll-list]")
+          .or(this.page.getByRole("menuitem", { name: /^快速(?:\s|$)/ })),
+      })
+      .filter({ visible: true });
+    const dismiss = () => clearPromotions(this.page, cancelled);
+    const selected = async () =>
+      (await control.innerText()).trim() === expected;
+    try {
+      await dismiss();
+      if (await selected()) return;
+      if (!(await menu.count()))
+        await clickWebsiteControl(this.page, {
+          locator: control,
+          cancelled,
+          onBlocked: dismiss,
+          label: "豆包模式按钮",
+        });
+      const option = menu.getByRole("menuitem", {
+        name: on ? /^专家(?:\s|$)/ : /^快速(?:\s|$)/,
+      });
+      await clickWebsiteControl(this.page, {
+        locator: option,
+        cancelled,
+        onBlocked: dismiss,
+        label: "豆包模式选项",
+      });
+      const end = Date.now() + 2500;
+      while (Date.now() < end && !cancelled()) {
+        if (await selected()) return;
+        await delay(50);
+      }
+      throw Error("豆包模式尚未切换完成，未发送消息。");
+    } finally {
+      // A failed warmup can leave the menu holding the entire page inert.
+      // Never send Escape to an unrelated modal or the editor.
+      if (
+        await menu
+          .evaluateAll(
+            (nodes) =>
+              nodes.length === 1 && nodes[0].contains(document.activeElement),
+          )
+          .catch(() => false)
+      ) {
+        await this.page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden", timeout: 1000 });
+      }
     }
-    throw Error("豆包模式尚未切换完成，未发送消息。");
   }
   async prepare(task, { settleMs = 300, requireEnabled = true } = {}) {
     const editor = this.page.locator(doubaoInput).filter({ visible: true });
@@ -337,9 +370,9 @@ export class Doubao extends WebProvider {
         return;
       }
       const options = { cancelled: () => this.cancelled, mark: progress.mark };
-      await closeDoubaoDownloadOffer(this.page, options.cancelled);
       progress.phase("mode");
-      await this.setThinking(task.thinking !== false);
+      await this.setThinking(task.thinking !== false, options.cancelled);
+      await this.ensureEditor(options.cancelled);
       await clearDoubaoAttachments(this.page, options.cancelled);
       progress.phase("input");
       // Finish all text replacement before uploading into the rich editor.
@@ -372,7 +405,7 @@ export class Doubao extends WebProvider {
         },
       );
       await capture.start();
-      await this.inspectRestriction();
+      await this.confirmLogin();
       const state = await doubaoComposerState(this.page);
       if (!state.enabled || state.text.trim() !== task.text.trim())
         await this.prepare(task, readiness);
@@ -396,7 +429,7 @@ export class Doubao extends WebProvider {
           ? `/chat/${encodeURIComponent(task.remoteConversationId)}`
           : undefined,
         cancelled: options.cancelled,
-        onBlocked: () => closeDoubaoDownloadOffer(this.page, options.cancelled),
+        onBlocked: () => clearPromotions(this.page, options.cancelled),
       });
       clicked = true;
       notify({ kind: "generating" });
@@ -523,6 +556,8 @@ export class Doubao extends WebProvider {
       notify({
         kind: "error",
         status: submitted || clicked ? "uncertain" : "not_sent",
+        pageIssue:
+          !submitted && !clicked ? await this.pageIssue(error) : undefined,
         detail:
           !submitted &&
           !clicked &&

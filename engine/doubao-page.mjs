@@ -1,33 +1,8 @@
 import { composerDOM } from "./composer-dom.mjs";
-import { clickWebsiteControl } from "./send-button.mjs";
 export const doubaoInput =
   '[data-testid="chat_input"] textarea, [data-testid="chat_input"] [contenteditable="true"]';
 export const doubaoSend = '[data-testid="chat_input_send_button"]';
 export const doubaoStop = '[data-testid="chat_input_local_break_button"]';
-
-export async function closeDoubaoDownloadOffer(page, cancelled) {
-  const offer = page
-    .locator('[role="dialog"], [data-slot="dialog-content"]')
-    .filter({
-      visible: true,
-      has: page
-        .getByTestId("desktop_download_guide_popup_btn")
-        .filter({ visible: true }),
-    });
-  const close = offer
-    .getByRole("button", { name: "关闭", exact: true })
-    .filter({ visible: true });
-  if ((await offer.count()) !== 1 || (await close.count()) !== 1) return;
-  try {
-    await clickWebsiteControl(page, {
-      locator: close,
-      label: "豆包电脑版推广的关闭按钮",
-      cancelled,
-    });
-  } catch (error) {
-    if (cancelled() || (await offer.count())) throw error;
-  }
-}
 
 export async function doubaoComposerState(page) {
   return page

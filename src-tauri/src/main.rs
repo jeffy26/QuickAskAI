@@ -395,7 +395,11 @@ async fn rpc(app: &tauri::AppHandle, method: &str, params: Value) -> Result<Valu
                             e,
                             |event| persist_event(&app2, event),
                             |event| {
-                                let _ = app2.emit("engine-event", event);
+                                if event.get("pageIssue").is_some() {
+                                    let _ = app2.emit_to("main", "engine-event", event);
+                                } else {
+                                    let _ = app2.emit("engine-event", event);
+                                }
                             },
                         );
                     } else if let Some(id) = v["id"].as_str() {
@@ -531,6 +535,7 @@ async fn engine_call(
     if ![
         "initialize",
         "login",
+        "showPage",
         "check",
         "send",
         "cancel",

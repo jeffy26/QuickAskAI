@@ -1,7 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { WebProvider, isLoginNavigationError } from "./web-provider.mjs";
+import {
+  WebProvider,
+  isLoginNavigationError,
+  connectionFailure,
+} from "./web-provider.mjs";
+
+test("website changes and network failures are not evidence of logout", () => {
+  for (const message of [
+    "locator.waitFor: Timeout 5000ms exceeded.",
+    "网页弹窗需要手动处理",
+    "网页输入区被遮挡",
+  ])
+    assert.equal(connectionFailure(Error(message)), "page_error");
+  for (const message of [
+    "page.goto: net::ERR_NAME_NOT_RESOLVED",
+    "page.reload: Timeout 15000ms exceeded.",
+    "net::ERR_INTERNET_DISCONNECTED",
+  ])
+    assert.equal(connectionFailure(Error(message)), "network_error");
+  assert.equal(
+    connectionFailure(Object.assign(Error(), { code: "LOGIN_REQUIRED" })),
+    "needs_login",
+  );
+});
 
 test("login retries only navigation-invalidated observations, never closures or unrelated failures", () => {
   for (const message of [
@@ -82,6 +105,29 @@ function providerFor(create) {
   provider.createContext = create;
   return provider;
 }
+
+test("blocked page capture retries only the viewport and stays on the provider origin", async () => {
+  const provider = providerFor(() => {});
+  let url = provider.origin;
+  const attempts = [];
+  const failure = Error("网页未就绪");
+  provider.page = {
+    url: () => url,
+    isClosed: () => false,
+    screenshot: async (options) => {
+      assert.equal(options.path, undefined);
+      attempts.push(options.scale);
+      if (attempts.length === 1) throw Error("timeout");
+      return Buffer.from("frame");
+    },
+  };
+  const issue = await provider.pageIssue(failure);
+  assert.equal(Buffer.from(issue.image, "base64").toString(), "frame");
+  assert.deepEqual(attempts, ["css", "device"]);
+  url = "https://other.invalid/";
+  assert.equal(await provider.pageIssue(failure), undefined);
+  assert.equal(attempts.length, 2);
+});
 
 test("login restores a manually hidden window despite cached visible state", async () => {
   const f = fixture(),

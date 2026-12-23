@@ -7,7 +7,7 @@ import {
   useContext,
 } from "react";
 import { LanguageContext, localDetail, useTranslation } from "./i18n";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, ExternalLink, X } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -20,13 +20,61 @@ import { copyLabel, copyMessage, messageTime } from "./messageClipboard";
 import { MarkdownLink } from "./MarkdownLink";
 import { deepSeekCitationBadges } from "./deepSeekCitationBadges";
 const markdownComponents = { a: MarkdownLink };
+type Recovery = {
+  image?: string;
+  disabled: boolean;
+  open: () => void;
+  check: () => void;
+};
+function PageRecovery({ image, disabled, open, check }: Recovery) {
+  const t = useTranslation();
+  const preview = useRef<HTMLDialogElement>(null);
+  const src = image && "data:image/jpeg;base64," + image;
+  return (
+    <div className="page-recovery">
+      {src && (
+        <>
+          <button
+            className="page-thumbnail"
+            onClick={() => preview.current?.showModal()}
+            title={t("查看网页截图")}
+          >
+            <img src={src} alt={t("查看网页截图")} />
+          </button>
+          <dialog
+            ref={preview}
+            aria-label={t("查看网页截图")}
+            onClick={() => preview.current?.close()}
+          >
+            <img src={src} alt={t("查看网页截图")} />
+            <button aria-label={t("关闭")}>
+              <X size={16} />
+            </button>
+          </dialog>
+        </>
+      )}
+      <div>
+        <p>{t("请在网页中处理弹窗或验证，回来重新检查后再发送。")}</p>
+        <button className="footer-login" disabled={disabled} onClick={open}>
+          <ExternalLink size={12} />
+          {t("打开网页处理")}
+        </button>
+        <button className="footer-login" disabled={disabled} onClick={check}>
+          {t("重新检查")}
+        </button>
+      </div>
+    </div>
+  );
+}
 const MessageCard = memo(function MessageCard({
   message: m,
+  recovery,
   provider,
   reasoningOpen,
   onReasoningToggle,
 }: {
   message: Message;
+  recovery?: Recovery;
   provider: Provider;
   reasoningOpen: boolean;
   onReasoningToggle: (id: string, open: boolean) => void;
@@ -177,6 +225,7 @@ const MessageCard = memo(function MessageCard({
               : localDetail(m.detail, language)}
           </p>
         )}
+        {recovery && <PageRecovery {...recovery} />}
       </div>
       <div className="message-footer">
         {m.role === "user" && m.delivery && m.delivery !== "sent" && (

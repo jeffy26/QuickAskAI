@@ -1,4 +1,52 @@
 {
+  "关闭": {
+    "en": "Close",
+    "ja": "閉じる",
+    "ko": "닫기",
+    "ru": "Закрыть",
+    "fr": "Fermer",
+    "es": "Cerrar"
+  },
+  "网页异常": {
+    "en": "Page issue",
+    "ja": "ページエラー",
+    "ko": "웹페이지 오류",
+    "ru": "Ошибка страницы",
+    "fr": "Erreur de page",
+    "es": "Error de página"
+  },
+  "网络异常": {
+    "en": "Network error",
+    "ja": "ネットワークエラー",
+    "ko": "네트워크 오류",
+    "ru": "Ошибка сети",
+    "fr": "Erreur réseau",
+    "es": "Error de red"
+  },
+  "查看网页截图": {
+    "en": "View page screenshot",
+    "ja": "ページのスクリーンショットを表示",
+    "ko": "웹페이지 스크린샷 보기",
+    "ru": "Посмотреть снимок страницы",
+    "fr": "Afficher la capture de la page",
+    "es": "Ver captura de la página"
+  },
+  "请在网页中处理弹窗或验证，回来重新检查后再发送。": {
+    "en": "Dismiss any pop-ups or complete verification on the site. Return here to check again before sending.",
+    "ja": "サイトでポップアップを閉じるか認証を済ませ、ここに戻って再確認してから送信してください。",
+    "ko": "웹페이지에서 팝업을 닫거나 인증을 마친 후 돌아와서 다시 확인하고 보내세요.",
+    "ru": "Закройте всплывающие окна или пройдите проверку на сайте. Перед отправкой вернитесь сюда и повторите проверку.",
+    "fr": "Fermez les fenêtres ou terminez la vérification sur le site, puis revenez vérifier avant l’envoi.",
+    "es": "Cierra las ventanas emergentes o completa la verificación en la web. Vuelve aquí y comprueba de nuevo antes de enviar."
+  },
+  "打开网页处理": {
+    "en": "Open website",
+    "ja": "サイトを開く",
+    "ko": "웹사이트 열기",
+    "ru": "Открыть сайт",
+    "fr": "Ouvrir le site",
+    "es": "Abrir sitio web"
+  },
   "草稿": {
     "en": "Draft",
     "ja": "下書き",

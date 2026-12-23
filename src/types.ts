@@ -65,6 +65,7 @@ export interface Settings {
   theme: "system" | "light" | "dark";
 }
 export interface EngineEvent {
+  pageIssue?: { image?: string };
   remoteMessageId?: string;
   provider?: Provider;
   messages?: (Message & { resolvedContent?: string })[];

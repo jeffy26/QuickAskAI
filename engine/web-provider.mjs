@@ -2,8 +2,32 @@ import { join } from "node:path";
 import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { launchManagedBrowser, setBrowserVisibility } from "./browser.mjs";
 import { resolveBrowser } from "./browser-discovery.mjs";
+import {
+  checkEditor,
+  clearPromotions,
+  dialogSelector,
+} from "./page-recovery.mjs";
 
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A locator timeout can be an overlay or a changed site. Only explicit
+// transport failures should be labelled as a network problem.
+export function connectionFailure(error) {
+  if (error.code === "LOGIN_REQUIRED") return "needs_login";
+  if (error.code === "NETWORK_UNAVAILABLE") return "network_error";
+  if (
+    /net::ERR_(?:INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|CONNECTION_|NETWORK_|ADDRESS_|PROXY_|TUNNEL_|TIMED_OUT|DNS_|SSL_|CERT_)|(?:page\.(?:goto|reload):|Navigation).*Timeout|\b(?:ENOTFOUND|ECONNRESET|ETIMEDOUT)\b/i.test(
+      error.message,
+    )
+  )
+    return "network_error";
+  if (
+    /Timeout|未就绪|未准备|遮挡|弹窗|验证|模式|未接受|入口|页面|网页|未找到|官网控件/i.test(
+      error.message,
+    )
+  )
+    return "page_error";
+  return "offline";
+}
 // Only retry read-only login observations invalidated by document navigation.
 // Closed windows, service restrictions and other protocol errors remain fatal.
 export function isLoginNavigationError(error) {
@@ -191,7 +215,98 @@ export class WebProvider {
     await context?.close().catch(() => {});
   }
   async loggedIn() {
-    return (await this.page.locator(this.input).count()) > 0;
+    return (
+      this.isProviderPage(this.page.url()) &&
+      (await this.page.locator(this.input).count()) > 0 &&
+      !(await this.loginPrompt().count())
+    );
+  }
+  loginPrompt() {
+    return this.page
+      .locator(
+        'input[type="password"], form input[autocomplete="one-time-code"]',
+      )
+      .filter({ visible: true });
+  }
+  requireLogin() {
+    throw Object.assign(Error(`${this.name}尚未登录，请在右下角登录。`), {
+      code: "LOGIN_REQUIRED",
+    });
+  }
+  async confirmLogin() {
+    // A previously loaded page may still have a working editor while offline.
+    if (await this.page.evaluate(() => navigator.onLine === false))
+      throw Object.assign(Error("网络异常，未发送消息。草稿已保留。"), {
+        code: "NETWORK_UNAVAILABLE",
+      });
+    if (await this.loggedIn()) return;
+    if (await this.loginPrompt().count()) this.requireLogin();
+    throw Error("网页尚未就绪，无法确认登录状态，未发送消息。");
+  }
+  async waitForComposer() {
+    const editor = this.page
+      .locator(this.input)
+      .filter({ visible: true })
+      .first();
+    const dialog = this.page.locator(dialogSelector).filter({ visible: true });
+    const login = this.loginPrompt();
+    await editor.or(dialog).or(login).first().waitFor({ timeout: 20000 });
+    await this.inspectRestriction();
+    if (await login.count()) this.requireLogin();
+    await clearPromotions(this.page);
+    await editor.waitFor({ timeout: 20000 });
+  }
+  async ensureEditor(cancelled) {
+    await clearPromotions(this.page, cancelled);
+    await checkEditor(this.page, this.input);
+  }
+  // Only attach a viewport snapshot to an unsent readiness failure. It is
+  // transient UI state, never a chat attachment or a file on disk.
+  async pageIssue(error) {
+    const page = this.page;
+    const status = connectionFailure(error);
+    if (!this.blocked && status !== "offline")
+      this.emit({ kind: "connection", status });
+    if (
+      status !== "page_error" ||
+      !page ||
+      page.isClosed() ||
+      !this.isProviderPage(page.url())
+    )
+      return undefined;
+    this.needsAttention = true;
+    // Windows may suspend the first frame while hidden. Retry capture only,
+    // at native scale, without reloading or replaying any page interaction.
+    for (const scale of ["css", "device"]) {
+      if (page.isClosed() || !this.isProviderPage(page.url())) break;
+      const image = await page
+        .screenshot({
+          type: "jpeg",
+          quality: scale === "css" ? 68 : 52,
+          scale,
+          timeout: scale === "css" ? 4500 : 3000,
+        })
+        .catch(() => null);
+      if (
+        image?.length &&
+        image.length <= 1024 * 1024 &&
+        this.isProviderPage(page.url())
+      )
+        return { image: image.toString("base64") };
+    }
+    return {};
+  }
+  async showPage() {
+    // login() hides the window as soon as authentication is confirmed.
+    // Leave the current tab available until the user checks or sends again.
+    const current = this.page?.url();
+    const target = this.isProviderPage(current) ? current : this.origin;
+    await this.open(true, target);
+    if (!this.isProviderPage(this.page.url()))
+      await this.page.goto(target, { waitUntil: "domcontentloaded" });
+    this.needsAttention = true;
+    await this.page.bringToFront();
+    return { opened: true };
   }
   async showLogin() {}
   async login() {
@@ -246,6 +361,7 @@ export class WebProvider {
             await this.inspectRestriction();
             if (revision !== observedRevision) continue;
             await this.clearRestriction();
+            this.needsAttention = false;
             // Preserve the authenticated browser session in the background.
             if (this.context.setVisible) await this.open(false);
             else await this.close();
@@ -276,7 +392,7 @@ export class WebProvider {
       const detail = `无法打开${this.name}登录页面：${reason}`;
       this.emit({
         kind: "connection",
-        status: this.blocked ? "restricted" : "offline",
+        status: this.blocked ? "restricted" : connectionFailure(error),
         detail,
       });
       throw new Error(detail);
@@ -285,21 +401,40 @@ export class WebProvider {
       this.loginBusy = false;
     }
   }
-  async check() {
-    if (this.loginBusy) throw new Error("请先完成登录。");
-    await this.open();
-    if (!this.page.url().startsWith(this.origin))
-      await this.page.goto(this.origin, { waitUntil: "domcontentloaded" });
-    // A manual check may re-read a previously restricted page once, never send.
-    else if (this.blocked)
-      await this.page.reload({ waitUntil: "domcontentloaded" });
-    await this.page.locator(this.input).first().waitFor({ timeout: 20000 });
-    await this.inspectRestriction();
-    if (!(await this.loggedIn())) {
-      this.emit({ kind: "connection", status: "needs_login" });
-      throw new Error(`请在右下角登录${this.name}。`);
+  async check({ refresh = false } = {}) {
+    try {
+      return await this.checkPage(refresh);
+    } catch (error) {
+      const status = this.blocked ? "restricted" : connectionFailure(error);
+      this.emit({ kind: "connection", status });
+      if (status === "network_error") throw Error("网络异常");
+      if (status === "page_error") throw Error("网页异常");
+      throw error;
     }
-    await this.clearRestriction();
+  }
+  async checkPage(refresh) {
+    if (this.loginBusy) throw new Error("请先完成登录。");
+    const manual =
+      this.needsAttention && this.visible && this.page && !this.page.isClosed();
+    if (!manual) await this.open();
+    if (!this.isProviderPage(this.page.url()))
+      await this.page.goto(this.origin, {
+        waitUntil: "domcontentloaded",
+        timeout: 15000,
+      });
+    // After expiry a long-lived tab may still show an obsolete avatar.
+    // Keep a user's manual recovery tab intact while they work.
+    else if (this.blocked || (refresh && !manual))
+      await this.page.reload({ waitUntil: "domcontentloaded" });
+    await this.waitForComposer();
+    await this.confirmLogin();
+    await checkEditor(this.page, this.input);
+    if (this.blocked) await this.clearRestriction();
+    this.needsAttention = false;
+    if (manual) {
+      if (this.context.setVisible) await this.open(false);
+      else await this.close();
+    }
     this.emit({ kind: "connection", status: "ready" });
     return { connected: true };
   }

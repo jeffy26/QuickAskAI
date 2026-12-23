@@ -18,6 +18,12 @@ export class TaskRunner {
     return provider;
   }
   notify(task, event) {
+    if (
+      event.kind === "error" &&
+      event.status === "not_sent" &&
+      event.pageIssue
+    )
+      this.recent.delete(this.seen.get(task.requestId));
     this.emit({
       ...event,
       provider: task.provider,
@@ -93,6 +99,7 @@ export class TaskRunner {
         }
         if (task.cancelledBeforeStart) return;
       }
+      provider.needsAttention = false;
       await provider.generate(task, (e) => this.notify(task, e));
     } catch (error) {
       this.notify(task, {
@@ -128,6 +135,7 @@ export class TaskRunner {
     const provider = this.provider(id);
     if (
       provider.blocked ||
+      provider.needsAttention ||
       provider.loginBusy ||
       typeof provider.ready !== "function"
     )

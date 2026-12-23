@@ -816,6 +816,68 @@ footer {
 .message-note.warning {
   color: #ac8b49;
 }
+.page-recovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: min(100%, 480px);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--raised) 84%, transparent);
+  font-size: 11px;
+}
+.page-recovery > div {
+  flex: 1 1 200px;
+}
+.page-recovery p {
+  margin: 0 0 8px;
+}
+.page-recovery .footer-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+}
+.page-thumbnail {
+  cursor: zoom-in;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.page-thumbnail img {
+  display: block;
+  width: 146px;
+  height: 88px;
+  object-fit: contain;
+}
+.page-recovery dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+}
+.page-recovery dialog::backdrop {
+  background: #0b102480;
+}
+.page-recovery dialog img {
+  display: block;
+  max-width: 88vw;
+  max-height: 83vh;
+  cursor: zoom-out;
+}
+.page-recovery dialog button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 5px;
+  color: white;
+  background: #1a2034bd;
+  border-radius: 50%;
+}
 .response-loading {
   display: flex;
   align-items: center;
@@ -1453,8 +1515,14 @@ body {
   color: var(--muted);
   flex-shrink: 0;
 }
+.connection.page_error,
+.connection.network_error,
 .connection.restricted {
   color: #b97828;
+}
+.connection.page_error i,
+.connection.network_error i {
+  background: currentColor;
 }
 .delivery-status {
   display: inline-flex;
