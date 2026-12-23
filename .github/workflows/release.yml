@@ -42,6 +42,8 @@ jobs:
       - run: npm ci
       - if: runner.os == 'Windows'
         run: npm test
+      - name: Verify background handoff and source tab restoration
+        run: node scripts/test-handoff.mjs
       - if: github.ref_type != 'tag'
         run: npm run package -- --ci
       - if: github.ref_type == 'tag'
