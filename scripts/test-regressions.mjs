@@ -18,6 +18,14 @@ let currentTask;let conversationWait=null;let releaseConversation;let activation
 for(let i=0;i<8;i++)chats['c'+i]={id:'c'+i,title:'历史对话 '+i,provider:'deepseek',updatedAt:Date.now()-i*1000,messages:[{id:'u'+i,role:'user',content:'问题 '+i},{id:'a'+i,role:'assistant',content:'回答 '+i+'\\n\\n'+Array.from({length:12},(_,j)=>'第 '+j+' 段说明。').join('\\n\\n')}],draft:'',draftAttachments:[],status:'complete'};
 async function event(payload){if(payload.conversationId&&chats[payload.conversationId])chats[payload.conversationId]=applyEvent(chats[payload.conversationId],payload);await emit('engine-event',payload);}
 mockIPC(async(cmd,args={})=>{calls.push({cmd,args:JSON.parse(JSON.stringify(args))});switch(cmd){
+case 'engine_call':{
+  if(args.method==='summarize'){
+    await event({kind:'handoff', requestId:args.params.requestId,reasoning:'内部思考内容',content:'## 对话背景\\n讨论电商系统的设计。'});
+    await new Promise(r=>window.fixture.finishSummary=r);
+    return {summary:'## 对话背景\\n讨论电商系统的设计。'};
+  }
+  if(args.method==='check'||args.method==='login'){if(args.method==='login'){await event({kind:'connection',provider:args.params.provider,status:'login',detail:'请在浏览器中完成登录。'});if(loginWait)await loginWait;}await event({kind:'connection',provider:args.params.provider,status:'ready',detail:'已连接 '+{deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包'}[args.params.provider]});return {connected:true};}if(args.method==='send'){currentTask=args.params;await event({kind:'generating',conversationId:currentTask.conversationId,requestId:currentTask.requestId});return {accepted:true};}return {};
+}
 case 'load_settings':return settings;
 case 'check_update':return window.fixture.nextRelease ?? null;
 case 'install_update':throw 'download';
@@ -39,7 +47,6 @@ case 'plugin:window|current_monitor':return {name:'Test monitor',size:{width:wor
 case 'plugin:window|outer_position':return position;
 case 'plugin:window|set_position':position=JSON.parse(JSON.stringify(args.value)).Physical;return;
 case 'plugin:window|set_size':{const size=JSON.parse(JSON.stringify(args.value)).Logical;await window.resizeNativeFixture(size);return;}
-case 'engine_call':if(args.method==='check'||args.method==='login'){if(args.method==='login'){await event({kind:'connection',provider:args.params.provider,status:'login',detail:'请在浏览器中完成登录。'});if(loginWait)await loginWait;}await event({kind:'connection',provider:args.params.provider,status:'ready',detail:'已连接 '+{deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包'}[args.params.provider]});return {connected:true};}if(args.method==='send'){currentTask=args.params;await event({kind:'generating',conversationId:currentTask.conversationId,requestId:currentTask.requestId});return {accepted:true};}return {};
 default:return null;
 }},{shouldMockEvents:true});
 window.fixture={calls,event,holdConversation(){conversationWait=new Promise(r=>releaseConversation=r);},releaseConversation(){conversationWait=null;releaseConversation();},shortcut(){if(windowVisible)return emit('request-hide');windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},visible:()=>windowVisible,holdDraft(){draftWait=new Promise(r=>releaseDraft=r);},releaseDraft(){draftWait=null;releaseDraft();},blur(){return emit('tauri://blur');},show(){windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},async stream(content,seq,reasoning=''){await event({kind:'delta',conversationId:currentTask.conversationId,requestId:currentTask.requestId,seq,content,reasoning});},task:()=>currentTask,smallScreen(){workHeight=1080;window.dispatchEvent(new Event('resize'));},normalScreen(){workHeight=1700;window.dispatchEvent(new Event('resize'));}};
@@ -1447,6 +1454,53 @@ try {
   } finally {
     await recoveredPage.close();
   }
+  await page.reload();
+  await page.locator("[data-history-id=c0]").click();
+  await page.getByLabel("提问输入框").fill("原来的草稿");
+  await page.getByLabel("深度思考").uncheck();
+  const transfer=page.getByRole("button",{name:"交接对话"});
+  await transfer.click();
+  const modal=page.locator(".handoff-dialog");
+  assert.equal(await modal.locator(".handoff-targets button").count(),2);
+  assert.equal(await modal.locator(".handoff-intents button").count(),5);
+  await modal.getByText("豆包",{exact:true}).click();
+  await modal.getByText("自定义要求",{exact:true}).click();
+  await modal.locator("textarea").fill("只检查接口设计");
+  await page.screenshot({path:".artifacts/handoff-picker.png"});
+  await modal.getByText("开始交接").click();
+  await modal.locator(".markdown h2").waitFor();
+  assert.equal(await modal.locator("details[open]").count(),0);
+  await modal.locator("summary").click();
+  assert.equal(await modal.locator("details[open]").count(),1);
+  const req = await page.evaluate(()=>window.fixture.calls.find(c=>c.args.method==="summarize").args.params);
+  assert.equal(req.thinking,false);
+  assert.ok(!req.text.includes("原来的草稿"));
+  await page.screenshot({path:".artifacts/handoff-stream.png"});
+  await page.evaluate(()=>window.fixture.finishSummary());
+  await page.waitForFunction(()=>window.fixture.task()?.provider==="doubao");
+  const sent=await page.evaluate(()=>window.fixture.task());
+  assert.equal(sent.freshHandoff,true);
+  assert.equal(sent.thinking,false);
+  assert.ok(!sent.remoteConversationId && sent.conversationId!=="c0");
+  assert.ok(sent.text.includes("只检查接口设计") && !sent.text.includes("内部思考内容"));
+  await page.evaluate(async()=>{
+    const task=window.fixture.task();
+    await window.fixture.stream("建议采用版本化接口。",1);
+    await window.fixture.event({...task,kind:"completed"});
+  });
+  await page.locator(".handoff-card").waitFor();
+  await page.screenshot({path:".artifacts/handoff-card.png"});
+  await page.getByText("查看原对话").click();
+  await page.waitForFunction(()=>document.querySelector(".composer textarea").value==="原来的草稿");
+  assert.equal(await page.locator(".handoff-card").count(),0);
+  await transfer.click();
+  await modal.getByText("开始交接").click();
+  await modal.locator(".markdown h2").waitFor();
+  await modal.getByText("取消").click();
+  await page.evaluate(()=>window.fixture.finishSummary());
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(()=>window.fixture.calls.filter(c=>c.args.method==="send").length),1);
+  console.log("Handoff UI passed: custom intent, draft, thinking, target message, source navigation and cancellation.");
   assert.deepEqual(errors, []);
   console.log(
     "Focus UI and existing regressions passed: history collapse/open/send, smooth downward transition, bounded native resizes, reasoning stream/default-open/manual-collapse, timed notice, compact composer/history, default thinking, bounded dialog, shortcut recording, streaming follow/pause/resume, mouse-only history selection.",

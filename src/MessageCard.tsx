@@ -15,6 +15,7 @@ import rehypeKatex from "rehype-katex";
 import { busy, providerNames, type Provider, type Message } from "./types";
 import { AttachmentImage } from "./AttachmentImage";
 import { ProviderLogo } from "./ProviderLogo";
+import { intents } from "./handoff";
 import { LoadingIndicator } from "./LoadingIndicator";
 import { copyLabel, copyMessage, messageTime } from "./messageClipboard";
 import { MarkdownLink } from "./MarkdownLink";
@@ -69,12 +70,14 @@ function PageRecovery({ image, disabled, open, check }: Recovery) {
 const MessageCard = memo(function MessageCard({
   message: m,
   recovery,
+  onSource,
   provider,
   reasoningOpen,
   onReasoningToggle,
 }: {
   message: Message;
   recovery?: Recovery;
+  onSource?: (id: string) => void;
   provider: Provider;
   reasoningOpen: boolean;
   onReasoningToggle: (id: string, open: boolean) => void;
@@ -194,28 +197,63 @@ const MessageCard = memo(function MessageCard({
             </Markdown>
           </details>
         )}
-        <div className="markdown">
-          <Markdown
-            components={markdownComponents}
-            remarkPlugins={[remarkGfm, remarkMath]}
-            rehypePlugins={
-              m.role === "assistant" && provider === "deepseek"
-                ? [rehypeKatex, deepSeekCitationBadges]
-                : [rehypeKatex]
-            }
-            skipHtml
+        {m.handoff ? (
+          <div
+            className="handoff-card"
+            data-arriving={m.delivery === "pending" || undefined}
           >
-            {m.content}
-          </Markdown>
-          {!m.content &&
-            !m.reasoning &&
-            !m.reasoningTitle &&
-            busy(m.status) && (
-              <div className="response-loading">
-                <LoadingIndicator size={24} label={t("等待回复")} />
+            <details>
+              <summary>
+                <ProviderLogo provider={m.handoff.source} size={15} />
+                {t(providerNames[m.handoff.source])}
+                <span>→</span>
+                <ProviderLogo provider={provider} size={15} />
+                {t(providerNames[provider])}
+                <span>{t("交接摘要")}</span>
+              </summary>
+              <div className="markdown">
+                <Markdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{ ...markdownComponents, img: () => null }}
+                  skipHtml
+                >
+                  {m.handoff.summary}
+                </Markdown>
               </div>
-            )}
-        </div>
+            </details>
+            <div>
+              <span>
+                {m.handoff.instruction || t(intents[m.handoff.intent])}
+              </span>
+              <button onClick={() => onSource?.(m.handoff!.sourceId)}>
+                {t("查看原对话")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="markdown">
+            <Markdown
+              components={markdownComponents}
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={
+                m.role === "assistant" && provider === "deepseek"
+                  ? [rehypeKatex, deepSeekCitationBadges]
+                  : [rehypeKatex]
+              }
+              skipHtml
+            >
+              {m.content}
+            </Markdown>
+            {!m.content &&
+              !m.reasoning &&
+              !m.reasoningTitle &&
+              busy(m.status) && (
+                <div className="response-loading">
+                  <LoadingIndicator size={24} label={t("等待回复")} />
+                </div>
+              )}
+          </div>
+        )}
         {m.detail && (
           <p
             className={`message-note ${m.status === "uncertain" ? "warning" : ""}`}

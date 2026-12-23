@@ -40,6 +40,7 @@ const components = { Footer: LatestReply };
 export const ConversationPane = memo(function ConversationPane({
   messages,
   recovery,
+  onSource,
   provider,
   restoreIndex,
   collapseThroughMessageId,
@@ -47,6 +48,7 @@ export const ConversationPane = memo(function ConversationPane({
 }: {
   messages: Message[];
   recovery?: CardProps["recovery"];
+  onSource?: CardProps["onSource"];
   provider: Provider;
   restoreIndex?: number;
   collapseThroughMessageId?: string;
@@ -199,6 +201,7 @@ export const ConversationPane = memo(function ConversationPane({
     return {
       message,
       recovery: message === latestReply ? recovery : undefined,
+      onSource,
       provider,
       reasoningOpen:
         reasoning.key === reasoningKey &&

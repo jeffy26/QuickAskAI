@@ -1,4 +1,156 @@
 {
+  "交接对话": {
+    "en": "Hand off conversation",
+    "ja": "会話を引き継ぐ",
+    "ko": "대화 넘기기",
+    "ru": "Передать диалог",
+    "fr": "Transférer la conversation",
+    "es": "Transferir conversación"
+  },
+  "选择接收对话的 AI": {
+    "en": "Choose the next AI",
+    "ja": "引き継ぎ先の AI",
+    "ko": "대화를 받을 AI 선택",
+    "ru": "Выберите другого ИИ",
+    "fr": "Choisir une autre IA",
+    "es": "Elegir la IA de destino"
+  },
+  "希望它做什么？": {
+    "en": "What should it do?",
+    "ja": "何をしてほしいですか？",
+    "ko": "무엇을 요청할까요?",
+    "ru": "Что поручить ИИ?",
+    "fr": "Quelle est la tâche ?",
+    "es": "¿Qué quieres que haga?"
+  },
+  "继续当前对话": {
+    "en": "Continue the conversation",
+    "ja": "会話を続ける",
+    "ko": "대화 이어가기",
+    "ru": "Продолжить диалог",
+    "fr": "Continuer la conversation",
+    "es": "Continuar la conversación"
+  },
+  "给出第二种意见": {
+    "en": "Get a second opinion",
+    "ja": "別の意見を聞く",
+    "ko": "다른 의견 듣기",
+    "ru": "Дать второе мнение",
+    "fr": "Donner un autre avis",
+    "es": "Dar una segunda opinión"
+  },
+  "检查之前的回答": {
+    "en": "Check previous answers",
+    "ja": "前の回答を検証する",
+    "ko": "이전 답변 검토",
+    "ru": "Проверить ответы",
+    "fr": "Vérifier les réponses",
+    "es": "Revisar respuestas previas"
+  },
+  "提供改进方案": {
+    "en": "Suggest improvements",
+    "ja": "改善案を出す",
+    "ko": "개선안 제시",
+    "ru": "Предложить улучшения",
+    "fr": "Proposer des améliorations",
+    "es": "Proponer mejoras"
+  },
+  "自定义要求": {
+    "en": "Custom instructions",
+    "ja": "カスタム指示",
+    "ko": "직접 입력",
+    "ru": "Своя задача",
+    "fr": "Consignes personnalisées",
+    "es": "Instrucciones propias"
+  },
+  "请填写自定义要求": {
+    "en": "Enter instructions",
+    "ja": "指示を入力してください",
+    "ko": "요청을 입력하세요",
+    "ru": "Введите задачу",
+    "fr": "Saisissez vos consignes",
+    "es": "Escribe las instrucciones"
+  },
+  "将用原平台的临时对话整理聊天文字，并自动把摘要发给所选 AI。图片不转发，官网可能保留临时对话。": {
+    "en": "A temporary chat on the original service will summarize the text. The summary goes to the selected AI automatically. Images stay out. The service may retain the temporary chat.",
+    "ja": "元のサービスで一時的な会話を作り、テキストの要約を選択した AI に自動送信します。画像は送信しません。一時的な会話がサイトに残る場合があります。",
+    "ko": "기존 서비스의 임시 대화에서 텍스트를 요약해 선택한 AI에 자동으로 보냅니다. 이미지는 제외되며 사이트에 임시 대화가 남을 수 있습니다.",
+    "ru": "Текст будет обобщён во временном чате исходного сервиса. Сводка без изображений автоматически отправится выбранному ИИ. Сервис может сохранить временный чат.",
+    "fr": "Le service d’origine résumera le texte dans un fil temporaire. Le résumé sera envoyé automatiquement à l’IA choisie, sans les images. Le site peut conserver le fil temporaire.",
+    "es": "Un chat temporal del servicio original resumirá el texto y enviará el resumen a la IA elegida sin las imágenes. El sitio podría conservar el chat temporal."
+  },
+  "未收到完整摘要": {
+    "en": "Incomplete summary",
+    "ja": "要約が不完全です",
+    "ko": "요약이 완료되지 않았습니다",
+    "ru": "Сводка не завершена",
+    "fr": "Résumé incomplet",
+    "es": "Resumen incompleto"
+  },
+  "没有可交接的内容": {
+    "en": "No conversation to hand off",
+    "ja": "引き継ぐ内容がありません",
+    "ko": "넘길 대화가 없습니다",
+    "ru": "Нет данных для передачи",
+    "fr": "Aucun contenu à transférer",
+    "es": "No hay contenido para transferir"
+  },
+  "正在整理对话": {
+    "en": "Summarizing conversation",
+    "ja": "会話を要約中",
+    "ko": "대화 요약 중",
+    "ru": "Создание сводки",
+    "fr": "Résumé en cours",
+    "es": "Resumiendo conversación"
+  },
+  "正在交接": {
+    "en": "Handing off",
+    "ja": "引き継ぎ中",
+    "ko": "전달 중",
+    "ru": "Передача",
+    "fr": "Transfert en cours",
+    "es": "Transfiriendo"
+  },
+  "交接摘要": {
+    "en": "Summary",
+    "ja": "引き継ぎ要約",
+    "ko": "대화 요약",
+    "ru": "Сводка",
+    "fr": "Résumé",
+    "es": "Resumen"
+  },
+  "查看原对话": {
+    "en": "View original",
+    "ja": "元の会話を見る",
+    "ko": "원본 대화 보기",
+    "ru": "Исходный диалог",
+    "fr": "Voir l’original",
+    "es": "Ver original"
+  },
+  "开始交接": {
+    "en": "Start handoff",
+    "ja": "引き継ぎ開始",
+    "ko": "전달 시작",
+    "ru": "Передать",
+    "fr": "Transférer",
+    "es": "Transferir"
+  },
+  "取消": {
+    "en": "Cancel",
+    "ja": "キャンセル",
+    "ko": "취소",
+    "ru": "Отмена",
+    "fr": "Annuler",
+    "es": "Cancelar"
+  },
+  "重试": {
+    "en": "Retry",
+    "ja": "再試行",
+    "ko": "다시 시도",
+    "ru": "Повторить",
+    "fr": "Réessayer",
+    "es": "Reintentar"
+  },
   "关闭": {
     "en": "Close",
     "ja": "閉じる",

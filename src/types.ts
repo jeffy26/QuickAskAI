@@ -25,6 +25,7 @@ export interface Attachment {
   preview?: string;
 }
 export interface Message {
+  handoff?: import("./handoff").Handoff;
   createdAt?: number;
   delivery?: "pending" | "sent" | "not_sent" | "uncertain";
   remoteMessageId?: string;

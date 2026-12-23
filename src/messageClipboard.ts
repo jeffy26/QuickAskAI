@@ -117,7 +117,7 @@ export function copyLabel(message: Message) {
     : "暂无可复制内容";
 }
 export async function copyMessage(message: Message) {
-  const text = message.content || message.reasoning;
+  const text = message.handoff?.summary || message.content || message.reasoning;
   if (text) return writeText(text);
   if (
     message.attachments?.length &&

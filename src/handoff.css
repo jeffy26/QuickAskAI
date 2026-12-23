@@ -1,0 +1,330 @@
+.handoff-dialog {
+  box-sizing: border-box;
+  height: min(384px, calc(100dvh - 78px));
+  margin: auto;
+  width: min(442px, calc(100vw - 72px));
+  max-height: calc(100dvh - 78px);
+  padding: 17px 19px;
+
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+  border-radius: 16px;
+}
+.handoff-dialog:has(textarea) {
+  height: min(462px, calc(100dvh - 78px));
+}
+.handoff-dialog:not([data-stage="pick"]) .dialog-body {
+  display: flex;
+  flex-direction: column;
+}
+.handoff-dialog button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.handoff-dialog::backdrop {
+  background: #15234032;
+  backdrop-filter: blur(4px);
+  border-radius: 18px;
+  inset: var(--window-padding);
+}
+.handoff-dialog header {
+  padding-bottom: 12px;
+}
+.handoff-dialog .dialog-body {
+  padding: 2px 3px;
+}
+.handoff-from,
+.handoff-route,
+.handoff-targets button,
+.handoff-actions,
+.handoff-actions button,
+.handoff-status,
+.handoff-card summary,
+.handoff-card > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.handoff-from {
+  font-size: 11px;
+  color: var(--muted);
+}
+.handoff-targets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+.handoff-targets button,
+.handoff-intents button,
+.handoff-dialog textarea {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  text-align: left;
+}
+.handoff-targets svg {
+  margin-left: auto;
+}
+.handoff-targets small {
+  color: var(--muted);
+}
+.handoff-intents {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.handoff-intents button {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+.handoff-dialog button[aria-pressed]:hover {
+  border-color: var(--accent);
+}
+.handoff-dialog button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  color: var(--accent);
+}
+.handoff-dialog textarea {
+  margin-top: 10px;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
+  min-height: 58px;
+  resize: none;
+  color: var(--ink);
+}
+.handoff-note {
+  margin: 16px 0 0;
+}
+.handoff-actions {
+  justify-content: flex-end;
+  flex-shrink: 0;
+  padding-top: 15px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.handoff-actions button {
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+.handoff-actions button:hover {
+  background: var(--hover);
+}
+.handoff-actions .handoff-primary,
+.handoff-actions .handoff-primary:hover {
+  background: #5866db;
+  color: white;
+}
+.handoff-actions button:disabled,
+.conversation-header .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.handoff-route {
+  padding: 16px 14px;
+  gap: 9px;
+  background: var(--accent-soft);
+  border-radius: 11px;
+  font-weight: 600;
+}
+.handoff-route span {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  margin: 0 6px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.handoff-route span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 5%,
+    var(--accent) 43%,
+    transparent 50%
+  );
+  background-size: 200% 100%;
+}
+.handoff-route span svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  fill: var(--accent);
+  stroke: var(--accent);
+  filter: drop-shadow(0 1px 4px #6676ee55);
+}
+.handoff-route .provider-logo {
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  outline: 4px solid var(--surface);
+  background: var(--surface);
+}
+.handoff-route svg,
+.handoff-status,
+.handoff-card button {
+  color: var(--accent);
+}
+.handoff-status,
+.handoff-error {
+  font-size: 11px;
+  padding: 12px 0 4px;
+}
+.handoff-error {
+  color: #c77946;
+  overflow-wrap: anywhere;
+}
+.handoff-status svg {
+  animation: handoff-spin 1.2s linear infinite;
+}
+.handoff-stream {
+  flex: 1;
+  min-height: 0;
+  max-height: min(250px, 34vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.handoff-stream .reasoning {
+  white-space: pre-wrap;
+  margin: 9px 2px;
+}
+.handoff-stream .markdown p {
+  color: inherit;
+  font: inherit;
+}
+.handoff-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.handoff-card summary:after {
+  content: "⌄";
+  color: var(--accent);
+}
+.handoff-card details[open] summary:after {
+  transform: rotate(180deg);
+}
+.handoff-card > div {
+  margin: 4px 0 0;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.handoff-card button {
+  white-space: nowrap;
+  padding: 0 2px;
+}
+@keyframes handoff-flow {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@keyframes handoff-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes handoff-fly {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  15%,
+  78% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes handoff-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes handoff-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.64);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.13);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes handoff-receive {
+  0%,
+  65%,
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+  84% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+@keyframes handoff-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .handoff-dialog[open] {
+    animation: handoff-enter 0.22s ease-out;
+    transition: height 0.2s ease;
+  }
+  .handoff-dialog button {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      transform 0.15s;
+  }
+  .handoff-targets button[aria-pressed="true"] svg {
+    animation: handoff-pop 0.24s ease-out;
+  }
+  .handoff-route,
+  .handoff-status,
+  .handoff-stream .markdown > * {
+    animation: handoff-enter 0.18s ease-out;
+  }
+  .handoff-dialog:not([data-stage="failed"]) .handoff-route span::before {
+    animation: handoff-flow 1.85s ease-in-out infinite;
+  }
+  .handoff-dialog:not([data-stage="failed"]) .handoff-route span svg {
+    animation: handoff-fly 1.85s ease-in-out infinite;
+  }
+  .handoff-dialog:not([data-stage="failed"]) .handoff-route img:last-of-type {
+    animation: handoff-receive 1.85s ease-out infinite;
+  }
+  .message-bubble:has(.handoff-card[data-arriving]) {
+    animation: handoff-arrive 0.32s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handoff-status svg {
+    animation: none;
+  }
+}

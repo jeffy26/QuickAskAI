@@ -11,6 +11,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import {
   ArrowUp,
+  ArrowRightLeft,
   Plus,
   Settings as SettingsIcon,
   ChevronDown,
@@ -48,6 +49,8 @@ import { cleanQianwenHistory } from "./qianwenContent";
 import { AttachmentImage } from "./AttachmentImage";
 import { ShortcutRecorder } from "./ShortcutRecorder";
 import { ConversationPane } from "./ConversationPane";
+import { HandoffDialog } from "./HandoffDialog";
+import { targetPrompt, type Handoff } from "./handoff";
 import { AnimatedRegion } from "./AnimatedRegion";
 import { usePanelWindow } from "./usePanelWindow";
 import { ProviderLogo } from "./ProviderLogo";
@@ -111,6 +114,7 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(true);
   const historyManuallyOpened = useRef(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
   const [includeReasoning, setIncludeReasoning] = useState(false);
   const [provider, setProvider] = useState<Provider>(() => {
     const saved = localStorage.getItem("quickask-provider");
@@ -193,13 +197,15 @@ export default function App() {
   useEffect(() => {
     if (
       !desktop ||
-      hasCachedLogin(provider)
+      hasCachedLogin(provider) ||
+      document.querySelector(".handoff-dialog[open]")
     )
       return;
     const timer = setTimeout(() => {
       if (
         sending.current ||
-        hasCachedLogin(provider)
+        hasCachedLogin(provider) ||
+        document.querySelector(".handoff-dialog[open]")
       )
         return;
       setConnections((old) =>
@@ -481,6 +487,7 @@ export default function App() {
       listen<{ reset: boolean; conversationId?: string }>(
         "app-shown",
         async ({ payload }) => {
+          if (document.querySelector(".handoff-dialog[open]")) return;
           setWakeCount((value) => value + 1);
           if (payload.conversationId) {
             setSettingsOpen(false);
@@ -616,15 +623,20 @@ export default function App() {
       showNotice(String(e));
     }
   }
-  async function send() {
+  async function send(transfer?: { target: Provider; data: Handoff }) {
+    const question = transfer ? targetPrompt(transfer.data) : text;
+    const images = transfer ? [] : attachments;
+    const destination = transfer?.target || provider;
     if (
-      (!text.trim() && !attachments.length) ||
-      loginRequired ||
+      (!question.trim() && !images.length) ||
+      (!transfer && loginRequired) ||
       busy(current?.status) ||
       working ||
       sending.current
-    )
+    ) {
+      if (transfer) throw Error(t("请等待当前操作结束。"));
       return;
+    }
     if (!desktop) {
       setNotice("这是离线界面预览，请运行桌面版连接供应商。");
       return;
@@ -636,40 +648,51 @@ export default function App() {
     try {
       const requestId = id();
       const createdAt = Date.now();
-      const c: Conversation = current
-        ? structuredClone(current)
-        : {
-            id: id(),
-            title: text.trim().slice(0, 36) || t("图片对话"),
-            provider,
-            updatedAt: Date.now(),
-            messages: [],
-            draft: "",
-            draftAttachments: [],
-            status: "draft",
-          };
+      if (transfer) {
+        if (state.current.selected !== transfer.data.sourceId)
+          throw Error(t("没有可交接的内容"));
+        await persistDraft();
+      }
+      const c: Conversation =
+        current && !transfer
+          ? structuredClone(current)
+          : {
+              id: id(),
+              title:
+                (transfer ? current?.title : question.trim().slice(0, 36)) ||
+                t("图片对话"),
+              provider: destination,
+              updatedAt: Date.now(),
+              messages: [],
+              draft: "",
+              draftAttachments: [],
+              status: "draft",
+            };
       const previous = c.messages.at(-2),
         failed = c.messages.at(-1);
-      if (
+      const retry =
         (failed?.status === "not_sent" ||
           (failed?.status === "interrupted" &&
             previous?.delivery === "not_sent")) &&
         previous?.role === "user" &&
         previous.requestId === failed.requestId &&
-        previous.content === text.trim() &&
+        previous.content === question.trim() &&
         JSON.stringify((previous.attachments || []).map((a) => a.id)) ===
-          JSON.stringify(attachments.map((a) => a.id))
-      )
-        c.messages.splice(-2);
+          JSON.stringify(images.map((a) => a.id));
+      if (retry) c.messages.splice(-2);
+      const handoff = transfer?.data || (retry ? previous?.handoff : undefined);
       c.messages.push(
         {
           id: id(),
           role: "user",
           createdAt,
-          ...(provider !== "deepseek" ? { delivery: "pending" as const } : {}),
+          ...(destination !== "deepseek" || handoff
+            ? { delivery: "pending" as const }
+            : {}),
+          handoff,
           requestId,
-          content: text.trim(),
-          attachments: attachments.map(({ preview, ...a }) => a),
+          content: question.trim(),
+          attachments: images.map(({ preview, ...a }) => a),
         },
         {
           id: id(),
@@ -686,11 +709,17 @@ export default function App() {
       c.draft = "";
       c.draftAttachments = [];
       c.status = "queued";
-      const question = text;
-      const images = attachments;
       await call("save_conversation", { conversation: c });
-      beginTurn(requestId, question);
+      if (!handoff) beginTurn(requestId, question);
+      else clearScene();
       flushSync(() => {
+        if (transfer) {
+          ++selectionRequest.current;
+          setProvider(destination);
+          setHandoffOpen(false);
+          setText("");
+          setAttachments([]);
+        }
         setCache((cs) => ({ ...cs, [c.id]: c }));
         setSelected(c.id);
       });
@@ -704,6 +733,7 @@ export default function App() {
           method: "send",
           params: {
             provider: c.provider,
+            freshHandoff: !!handoff && !c.remoteConversationId,
             conversationId: c.id,
             requestId,
             remoteConversationId: c.remoteConversationId,
@@ -718,14 +748,16 @@ export default function App() {
           conversationId: c.id,
           requestId,
           detail: String(e),
-          status: "error",
+          status: handoff ? "uncertain" : "error",
         };
         const failed = applyEvent(c, ev);
         setCache((cs) => ({ ...cs, [c.id]: failed }));
+        if (handoff) setText(question);
         await call("save_conversation", { conversation: failed });
         await refresh();
       }
     } catch (e) {
+      if (transfer) throw e;
       showNotice(String(e));
     } finally {
       sending.current = false;
@@ -809,6 +841,22 @@ export default function App() {
                     <span className="conversation-title">{current?.title}</span>
                   </span>
                   <div>
+                    {current?.messages.some(
+                      (m) =>
+                        m.role === "assistant" &&
+                        m.content.trim() &&
+                        (!m.status || m.status === "complete"),
+                    ) && (
+                      <button
+                        className="icon-button"
+                        title={t("交接对话")}
+                        aria-label={t("交接对话")}
+                        disabled={actionBusy}
+                        onClick={() => setHandoffOpen(true)}
+                      >
+                        <ArrowRightLeft size={15} />
+                      </button>
+                    )}
                     <button
                       className="icon-button"
                       title={t("导出对话")}
@@ -818,7 +866,9 @@ export default function App() {
                     </button>
                     <button
                       className="icon-button"
-                      title={t("新建对话") + " " + shortcutLabel(settings.newHotkey)}
+                      title={
+                        t("新建对话") + " " + shortcutLabel(settings.newHotkey)
+                      }
                       onClick={newChat}
                     >
                       <Plus size={17} />
@@ -835,6 +885,9 @@ export default function App() {
                 </header>
                 <ConversationPane
                   key={selected}
+                  onSource={(id) =>
+                    choose(id).catch((e) => showNotice(String(e)))
+                  }
                   recovery={
                     issue
                       ? {
@@ -998,7 +1051,7 @@ export default function App() {
                     working ||
                     loginRequired)
                 }
-                onClick={currentBusy ? stop : send}
+                onClick={currentBusy ? stop : () => send()}
               >
                 {currentBusy ? (
                   <Square size={13} fill="currentColor" />
@@ -1190,6 +1243,15 @@ export default function App() {
               <SettingsIcon size={15} />
             </button>
           </footer>
+          {handoffOpen && current && (
+            <HandoffDialog
+              source={current}
+              thinking={thinking}
+              connections={connections}
+              close={() => setHandoffOpen(false)}
+              deliver={(target, data) => send({ target, data })}
+            />
+          )}
           {settingsOpen && (
             <SettingsPanel
               busy={actionBusy}
