@@ -40,10 +40,26 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: rustup default stable
       - run: npm ci
-      - if: runner.os == 'Windows'
+      - name: Test login cache, handoff prompts, stream handling and provider state
+        if: runner.os == 'Windows' || runner.os == 'macOS'
         run: npm test
       - name: Verify background handoff and source tab restoration
         run: node scripts/test-handoff.mjs
+      - name: Test macOS login redirects, overlays and reconnects
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/test-login-navigation.mjs
+          node scripts/test-doubao-login.mjs
+          node scripts/test-page-recovery.mjs
+      - name: Test macOS mode switches, blocked sends and image uploads
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/test-provider-modes.mjs
+          node scripts/test-doubao.mjs
+          node scripts/test-qianwen-images.mjs
+      - name: Test macOS handoff UI, drafts, screenshots, shortcuts and cache expiry
+        if: runner.os == 'macOS'
+        run: npm run test:regressions
       - if: github.ref_type != 'tag'
         run: npm run package -- --ci
       - if: github.ref_type == 'tag'
@@ -55,6 +71,9 @@ jobs:
       - name: Verify macOS signing and packaged login engine
         if: runner.os == 'macOS'
         run: bash scripts/test-macos.sh "$(uname -m)"
+      - name: Test macOS native state, storage, notifications and updates
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
       - uses: actions/upload-artifact@v4
         with:
           name: QuickAskAI-${{ matrix.platform }}
