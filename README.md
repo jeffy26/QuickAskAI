@@ -1,20 +1,64 @@
-# QuickAskAI — a hotkey AI assistant for your desktop
+<p align="center"><img src="src-tauri/icons/icon.png" width="76" alt=""></p>
+<h1 align="center">QuickAskAI</h1>
+<p align="center"><strong>Think it. Ask it.</strong></p>
 
-[简体中文](README.zh-CN.md) · [Downloads](https://github.com/jeffy26/QuickAskAI/releases/latest) · [Report an issue](https://github.com/jeffy26/QuickAskAI/issues) · [MIT](LICENSE)
+<p align="center">
+  <a href="https://github.com/jeffy26/QuickAskAI/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jeffy26/QuickAskAI?style=flat-square"></a>
+  <a href="https://github.com/jeffy26/QuickAskAI/releases"><img alt="Total release downloads" src="https://img.shields.io/github/downloads/jeffy26/QuickAskAI/total?style=flat-square"></a>
+  <a href="https://github.com/jeffy26/QuickAskAI/actions/workflows/release.yml"><img alt="Desktop build status" src="https://img.shields.io/github/actions/workflow/status/jeffy26/QuickAskAI/release.yml?style=flat-square&amp;label=build"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/jeffy26/QuickAskAI?style=flat-square"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/jeffy26/QuickAskAI/releases/latest"><strong>Download for Windows, macOS or Linux</strong></a> ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://github.com/jeffy26/QuickAskAI/issues">Report an issue</a>
+</p>
 
-Press **Control + Option + Space** on macOS or **Ctrl + Alt + Space** on Windows and Linux. Ask DeepSeek, Qwen or Doubao a question, paste a screenshot, then press **Esc** to get back to work. QuickAskAI can notify you when the reply is ready.
+QuickAskAI is a free, open-source desktop AI assistant for **DeepSeek, Qwen and Doubao**. Use your existing web accounts. **No API key required.**
 
-![QuickAskAI chat with a mountain wallpaper and a sample photo caption request](docs/images/chat-en.png)
+Press **Ctrl + Alt + Space** on Windows and Linux or **Control + Option + Space** on macOS. Paste a screenshot, ask a question, then press **Esc** to get back to work. QuickAskAI can let you know when the reply is ready.
 
-### 16-second product demo
+### Watch the 50-second demo
 
-https://github.com/user-attachments/assets/6a12b07b-d153-4a18-9d2e-3ef974202604
+https://github.com/user-attachments/assets/b2cfd931-02ac-4148-9eb7-273c8eb19c16
 
-[Download the English demo (WebM)](https://github.com/jeffy26/QuickAskAI/releases/download/v0.1.44/quickaskai-demo-en.webm)
+## Hand a conversation to another AI
 
-## Install
+Ask DeepSeek if your train gets you home in time for dinner. Then ask Doubao to turn the answer into a text to your family. You can switch assistants without copying the thread or explaining the trip twice.
 
-Download your platform's installer from [GitHub Releases](https://github.com/jeffy26/QuickAskAI/releases).
+1. After a reply finishes, click **Hand off conversation** at the top right and choose another provider.
+2. Continue the conversation, get a second opinion, check previous answers, ask for improvements or write custom instructions.
+3. Click **Start handoff**. The original AI streams a summary. Once it finishes, QuickAskAI automatically sends the summary and your instructions in a new chat with the selected AI.
+
+| DeepSeek summarizes the conversation | Doubao picks up the thread |
+| :---: | :---: |
+| ![DeepSeek preparing a text summary of the train journey](docs/images/pass-en.webp) | ![Doubao drafting a message to Mom with a link back to the original conversation](docs/images/home-en.webp) |
+
+You can cancel while the summary is being written. In the new chat, expand **Summary** to read what was shared or click **View original** to go back.
+
+## A window that changes with the conversation
+
+Ask “Will it snow tomorrow?” and a forecast of snow brings falling flakes to the window. Ask about Lunar New Year and watch the lanterns light up. QuickAskAI checks both the question and the reply using local rules. Click **Stop animation** to return to your usual background.
+
+| Lunar New Year | Snow forecast |
+| :---: | :---: |
+| ![Lunar New Year answer with red lanterns and fireworks](docs/images/spring-en.webp) | ![Snow falling over a DeepSeek weather reply in dark mode](docs/images/snow-en.webp) |
+
+## Everyday features
+
+- **Ask about images.** Paste or attach up to four PNG, JPEG or WebP files, up to 10 MiB each. Provider limits also apply.
+- **Read as the answer arrives.** Follow streaming replies, expand available reasoning and preview DeepSeek sources. Markdown, code highlighting and math are supported.
+- **Keep useful answers.** Resume local chats, copy a reply or export a conversation as Markdown or PDF.
+- **Work in the background.** Set the chime and notifications independently. Windows offers a pop-up and tray badge, macOS a Dock badge and Linux a desktop notification.
+- **Make it yours.** Record your own hotkeys, choose a wallpaper or one of six animated themes, or upload your own background. The interface supports English, Chinese, Japanese, Korean, Russian, French and Spanish.
+
+| Image Q&A | Appearance settings |
+| :---: | :---: |
+| ![DeepSeek calculating arrival time from a pasted train ticket](docs/images/trip-en.webp) | ![Live theme preview and custom wallpaper upload](docs/images/aurora-en.webp) |
+
+## Install and sign in
+
+Open the [latest release](https://github.com/jeffy26/QuickAskAI/releases/latest) and choose the file ending in the suffix for your platform.
 
 | Platform | File suffix |
 | --- | --- |
@@ -24,28 +68,22 @@ Download your platform's installer from [GitHub Releases](https://github.com/jef
 | Linux x64 | `linux-x86_64.AppImage` |
 
 1. Install Chrome, Edge or a compatible Chromium browser.
-2. Select a provider and sign in through the bottom right corner. Each service has a separate browser profile. No API key is required.
-3. Press **Enter** to send, **Shift + Enter** for a new line, or **Ctrl + N** for a new chat. Hide the panel with the global shortcut. Quit from the tray.
+2. Open QuickAskAI, select a provider and click **Sign in** at the bottom right. Complete sign-in on the provider’s website.
+3. Press **Enter** to send, **Shift + Enter** for a new line or **Ctrl + N** for a new chat. Customize shortcuts in **Settings → General**.
 
-## What you can do
+If the website is blocked by a dialog, use **Open website** to resolve it in the same browser session, then **Check again**. To update the app, open **Settings → Updates → Check for updates**.
 
-- Follow streaming answers and provider-supplied reasoning, with Markdown tables, code highlighting, math and DeepSeek citation previews.
-- Paste up to four PNG, JPEG or WebP images, up to 10 MiB each, subject to the provider’s limits.
-- Resume a conversation from local history. Copy individual replies or export a chat as Markdown or PDF.
-- Control the completion sound and notifications separately. Windows has custom popups and a tray badge. macOS uses a Dock badge.
-- Choose a wallpaper, six animated backgrounds or your own image. Switch between Chinese, English, Japanese, Korean, Russian, French and Spanish.
+## Privacy and provider limits
 
-![Appearance settings with custom wallpaper and six animated backgrounds](docs/images/themes-en.png)
+QuickAskAI stores chat history, drafts, attachment copies and separate browser profiles on your device. Prompts and attachments go to the provider you select. Update checks contact GitHub.
 
-## Privacy and updates
+During a handoff, the original provider receives the conversation text in a temporary chat. The next provider receives the summary and your instructions. Images and reasoning are excluded, but the summary may describe information from an image. QuickAskAI tries to remove the temporary chat. If cleanup fails, it may remain in the original provider’s history.
 
-QuickAskAI is an independent client that interacts with provider websites through a local browser. Prompts and attachments go to your selected provider. Local history, attachment copies and browser sessions stay on your computer. Website changes may break integrations. Respect each service's terms and account limits. Remove private chats, cookies and tokens from bug reports.
-
-Open **Settings → Updates → Check for updates**. When an update is available, select **Install and restart**.
+QuickAskAI is an independent client. Each service’s terms, fees and account limits apply. Website changes can affect integrations. Remove private chats, cookies and tokens from bug reports.
 
 ## Build from source
 
-Install Node.js 24, stable Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
+QuickAskAI uses Tauri 2, Rust, React, TypeScript, SQLite and Playwright. Install Node.js 24, stable Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
 
 ```sh
 git clone https://github.com/jeffy26/QuickAskAI.git
