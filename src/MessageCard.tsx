@@ -19,8 +19,10 @@ import { intents } from "./handoff";
 import { LoadingIndicator } from "./LoadingIndicator";
 import { copyLabel, copyMessage, messageTime } from "./messageClipboard";
 import { MarkdownLink } from "./MarkdownLink";
+import { ArtifactBlock, ArtifactReply } from "./InteractiveArtifact";
 import { deepSeekCitationBadges } from "./deepSeekCitationBadges";
 const markdownComponents = { a: MarkdownLink };
+const replyComponents = { ...markdownComponents, pre: ArtifactBlock };
 type Recovery = {
   image?: string;
   disabled: boolean;
@@ -234,18 +236,22 @@ const MessageCard = memo(function MessageCard({
           </div>
         ) : (
           <div className="markdown">
-            <Markdown
-              components={markdownComponents}
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={
-                m.role === "assistant" && provider === "deepseek"
-                  ? [rehypeKatex, deepSeekCitationBadges]
-                  : [rehypeKatex]
-              }
-              skipHtml
-            >
-              {m.content}
-            </Markdown>
+            <ArtifactReply.Provider value={m}>
+              <Markdown
+                components={
+                  m.role === "assistant" ? replyComponents : markdownComponents
+                }
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={
+                  m.role === "assistant" && provider === "deepseek"
+                    ? [rehypeKatex, deepSeekCitationBadges]
+                    : [rehypeKatex]
+                }
+                skipHtml
+              >
+                {m.content}
+              </Markdown>
+            </ArtifactReply.Provider>
             {!m.content &&
               !m.reasoning &&
               !m.reasoningTitle &&

@@ -61,6 +61,9 @@ pub fn normalize(value: &mut Value) {
     prefs.entry("background").or_insert(json!("static"));
     prefs.entry("sound").or_insert(json!(true));
     prefs.entry("notifications").or_insert(json!(true));
+    if !matches!(prefs.get("interactiveArtifacts"), Some(Value::Bool(_))) {
+        prefs.insert("interactiveArtifacts".into(), json!(false));
+    }
 }
 
 pub struct TrayLabels(pub [MenuItem<tauri::Wry>; 3]);
@@ -83,11 +86,22 @@ mod tests {
         assert_eq!(value["background"], "static");
         assert_eq!(value["sound"], false);
         assert_eq!(value["notifications"], true);
+        assert_eq!(value["interactiveArtifacts"], false);
         assert_eq!(text(language(&value), "设置"), "設定");
         let mut fresh = json!({});
         normalize(&mut fresh);
         assert!(matches!(language(&fresh), "zh" | "en"));
         assert_eq!(fresh["theme"], "system");
         assert_eq!(fresh["sound"], true);
+        assert_eq!(fresh["interactiveArtifacts"], false);
+    }
+
+    #[test]
+    fn only_an_explicit_opt_in_enables_interactive_artifacts() {
+        for choice in [json!(null), json!("true"), json!(1), json!(false), json!(true)] {
+            let mut value = json!({"interactiveArtifacts": choice});
+            normalize(&mut value);
+            assert_eq!(value["interactiveArtifacts"], choice == true);
+        }
     }
 }

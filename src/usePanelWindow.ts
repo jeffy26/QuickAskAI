@@ -18,6 +18,11 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
       parseFloat(padding.paddingLeft) + parseFloat(padding.paddingRight);
     const verticalPadding =
       parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom);
+    // When exiting immersion the native window is still wide for a frame.
+    // Keep the chat at its normal width so canvases never resize against
+    // a transient desktop layout before switching back to the narrow one.
+    const panelWidth = 720 + horizontalPadding;
+    wrapper.style.maxWidth = panelWidth + "px";
     const w = getCurrentWindow();
     let disposed = false,
       running = false,
@@ -27,6 +32,11 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
       applied = 0;
     let factor = 1;
     let monitorReady = false;
+    let immersive = false;
+    let restore:
+      { x: number; y: number; width: number; height: number } | undefined;
+    const heightRatio = () =>
+      element.hasAttribute("data-artifacts") ? 0.92 : 0.8;
     let area = {
       position: { x: 0, y: 0 },
       size: { width: 1920, height: 1080 },
@@ -44,10 +54,47 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
           const size = await w.innerSize();
           const pos = await w.outerPosition();
           if (disposed) return;
-          const width = Math.min(
-            720 + horizontalPadding,
-            area.size.width / factor - 24,
-          );
+          // The chat underneath keeps its own width and height. Change only
+          // the native window here, using the same queue as ordinary resizes.
+          if (immersive) {
+            if (!restore) {
+              restore = {
+                x: pos.x,
+                y: pos.y,
+                width: size.width / factor,
+                height: size.height / factor,
+              };
+              const width = Math.min(
+                1280,
+                Math.floor(area.size.width / factor - 24),
+              );
+              const height = Math.min(
+                960,
+                Math.floor(area.size.height / factor - 24),
+              );
+              const x = Math.round(
+                area.position.x + (area.size.width - width * factor) / 2,
+              );
+              const y = Math.round(
+                area.position.y + (area.size.height - height * factor) / 2,
+              );
+              await w.setPosition(new PhysicalPosition(x, y));
+              if (immersive && !disposed)
+                await w.setSize(new LogicalSize(width, height));
+            }
+            continue;
+          }
+          if (restore) {
+            const saved = restore;
+            restore = undefined;
+            await w.setSize(new LogicalSize(saved.width, saved.height));
+            if (!disposed)
+              await w.setPosition(new PhysicalPosition(saved.x, saved.y));
+            applied = saved.height;
+            if (Math.abs(target - applied) >= 2) dirty = true;
+            continue;
+          }
+          const width = Math.min(panelWidth, area.size.width / factor - 24);
           // Keep the top edge stable. Only move when the monitor boundary requires it.
           const top = Math.max(
             area.position.y + 12 * factor,
@@ -75,7 +122,7 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
           )
             await w.setSize(new LogicalSize(width, target));
           applied = target;
-        } while (dirty && Math.abs(desired - applied) >= 2 && !disposed);
+        } while (dirty && !disposed);
       } catch (error) {
         console.error("Panel resize failed", error);
       } finally {
@@ -84,6 +131,18 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
     };
     const measure = () => {
       if (disposed || !monitorReady) return;
+      const active = document.documentElement.hasAttribute("data-immersive");
+      if (active !== immersive) {
+        immersive = active;
+        clearTimeout(timer);
+        void resize();
+      }
+      if (immersive) return;
+      const maximum = Math.floor((area.size.height / factor) * heightRatio());
+      document.documentElement.style.setProperty(
+        "--panel-max",
+        `${maximum - verticalPadding}px`,
+      );
       const noticeHeight =
         element.querySelector(".notice")?.getBoundingClientRect().height || 0;
       element.style.setProperty("--notice-height", `${noticeHeight}px`);
@@ -108,10 +167,7 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
           height,
           Math.min(300, (area.size.height / factor) * 0.8 - verticalPadding),
         );
-      const next = Math.min(
-        Math.ceil(height) + verticalPadding,
-        Math.floor((area.size.height / factor) * 0.8),
-      );
+      const next = Math.min(Math.ceil(height) + verticalPadding, maximum);
       if (Math.abs(next - desired) < 2) return;
       desired = next;
       clearTimeout(timer);
@@ -134,10 +190,6 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
           height: window.screen.availHeight * factor,
         },
       };
-      document.documentElement.style.setProperty(
-        "--panel-max",
-        `${Math.floor((area.size.height / factor) * 0.8) - verticalPadding}px`,
-      );
       measure();
     };
     const observer = new ResizeObserver(measure);
@@ -146,7 +198,11 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
     mutations.observe(element, {
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-region-height"],
+      attributeFilter: ["data-region-height", "data-artifacts"],
+    });
+    mutations.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-immersive"],
     });
     window.addEventListener("resize", monitor);
     void monitor();
@@ -155,6 +211,7 @@ export function usePanelWindow(shell: RefObject<HTMLDivElement | null>) {
       clearTimeout(timer);
       observer.disconnect();
       mutations.disconnect();
+      wrapper.style.removeProperty("max-width");
       window.removeEventListener("resize", monitor);
     };
   }, [shell]);

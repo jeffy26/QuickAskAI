@@ -121,7 +121,7 @@ pub fn publish(app: &AppHandle, provider: &str, conversation_id: &str, prefs: &V
         clear(app);
         return;
     }
-    let Some(main) = app.get_webview_window("main") else {
+    let Some(main) = app.get_window("main") else {
         return;
     };
     let Some(monitor) = main

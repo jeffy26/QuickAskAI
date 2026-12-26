@@ -1,7 +1,7 @@
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { findBrowsers } from "../engine/browser.mjs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 await mkdir(".artifacts", { recursive: true });
 // Only this ignored test fixture mocks desktop IPC. The production app has no test hooks.
@@ -11,9 +11,9 @@ await writeFile(
 );
 const fixture = `
 import React from 'react';import {createRoot} from 'react-dom/client';
-import {mockIPC,mockWindows} from '@tauri-apps/api/mocks';import {emit} from '@tauri-apps/api/event';
+import {mockIPC,mockWindows,mockConvertFileSrc} from '@tauri-apps/api/mocks';import {emit} from '@tauri-apps/api/event';
 import {defaults} from '/src/types';import {applyEvent} from '/src/state';import '/src/style.css';import 'katex/dist/katex.min.css';
-window.isTauri=true;mockWindows('main');let settings={...defaults};let position={x:50,y:100};let factor=2;let workHeight=1700;let workWidth=1920;
+window.isTauri=true;mockWindows('main');mockConvertFileSrc('windows');let settings={...defaults};let position={x:50,y:100};let factor=2;let workHeight=1700;let workWidth=1920;
 let currentTask;let conversationWait=null;let releaseConversation;let activation=1;let windowVisible=true;let draftWait=null;let releaseDraft;let attachmentWait=null;let releaseAttachment;let loginWait=null;let releaseLogin;const attachmentData=new Map();const calls=[];const chats={};
 for(let i=0;i<8;i++)chats['c'+i]={id:'c'+i,title:'历史对话 '+i,provider:'deepseek',updatedAt:Date.now()-i*1000,messages:[{id:'u'+i,role:'user',content:'问题 '+i},{id:'a'+i,role:'assistant',content:'回答 '+i+'\\n\\n'+Array.from({length:12},(_,j)=>'第 '+j+' 段说明。').join('\\n\\n')}],draft:'',draftAttachments:[],status:'complete'};
 async function event(payload){if(payload.conversationId&&chats[payload.conversationId])chats[payload.conversationId]=applyEvent(chats[payload.conversationId],payload);await emit('engine-event',payload);}
@@ -45,7 +45,7 @@ case 'engine_call':{
   }
   if(args.method==='send'){currentTask=args.params;await event({kind:'generating',conversationId:currentTask.conversationId,requestId:currentTask.requestId});return {accepted:true};}return {};
 }
-case 'load_settings':return settings;
+case 'load_settings':return {...settings,interactiveArtifacts:sessionStorage.getItem('artifacts')==='on'};
 
 case 'check_update':return window.fixture.nextRelease ?? null;
 case 'install_update':throw 'download';
@@ -56,7 +56,7 @@ case 'save_conversation':if(conversationWait)await conversationWait;chats[args.c
 case 'save_attachment':attachmentData.set(args.name,args.data);return {id:'image-'+calls.length,name:args.name,mime:args.mime,path:args.name};
 case 'read_attachment':if(attachmentWait&&args.path==='延迟加载的图片.png')await attachmentWait;return attachmentData.get(args.path)||'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5XkAAAAASUVORK5CYII=';
 case 'save_draft':if(draftWait)await draftWait;if(chats[args.id])Object.assign(chats[args.id],{draft:args.draft,draftAttachments:args.attachments});return;
-case 'save_settings':settings=args.value;return;
+case 'save_settings':settings=args.value;sessionStorage.setItem('artifacts',settings.interactiveArtifacts?'on':'off');return;
 case 'set_hotkey_recording':return;
 case 'frontend_ready':await emit('app-shown',{reset:false,activation});return activation;
 case 'hide_window':windowVisible=false;return;
@@ -69,7 +69,7 @@ case 'plugin:window|set_position':position=JSON.parse(JSON.stringify(args.value)
 case 'plugin:window|set_size':{const size=JSON.parse(JSON.stringify(args.value)).Logical;await window.resizeNativeFixture(size);return;}
 default:return null;
 }},{shouldMockEvents:true});
-window.fixture={calls,event,holdConversation(){conversationWait=new Promise(r=>releaseConversation=r);},releaseConversation(){conversationWait=null;releaseConversation();},shortcut(){if(windowVisible)return emit('request-hide');windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},visible:()=>windowVisible,holdDraft(){draftWait=new Promise(r=>releaseDraft=r);},releaseDraft(){draftWait=null;releaseDraft();},blur(){return emit('tauri://blur');},show(){windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},async stream(content,seq,reasoning=''){await event({kind:'delta',conversationId:currentTask.conversationId,requestId:currentTask.requestId,seq,content,reasoning});},task:()=>currentTask,smallScreen(){workHeight=1080;window.dispatchEvent(new Event('resize'));},normalScreen(){workHeight=1700;window.dispatchEvent(new Event('resize'));}};
+window.fixture={calls,event,position:()=>position,holdConversation(){conversationWait=new Promise(r=>releaseConversation=r);},releaseConversation(){conversationWait=null;releaseConversation();},shortcut(){if(windowVisible)return emit('request-hide');windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},visible:()=>windowVisible,holdDraft(){draftWait=new Promise(r=>releaseDraft=r);},releaseDraft(){draftWait=null;releaseDraft();},blur(){return emit('tauri://blur');},show(){windowVisible=true;return emit('app-shown',{reset:false,activation:++activation});},async stream(content,seq,reasoning=''){await event({kind:'delta',conversationId:currentTask.conversationId,requestId:currentTask.requestId,seq,content,reasoning});},task:()=>currentTask,smallScreen(){workHeight=1080;window.dispatchEvent(new Event('resize'));},normalScreen(){workHeight=1700;window.dispatchEvent(new Event('resize'));}};
 const {default:App}=await import('/src/App.tsx');createRoot(document.getElementById('root')).render(<App/>);
 window.fixture.holdImage=()=>{attachmentWait=new Promise(resolve=>releaseAttachment=resolve);};
 window.fixture.releaseImage=()=>{attachmentWait=null;releaseAttachment();};
@@ -1675,6 +1675,226 @@ try {
   assert.equal((await callsFor("send")).length, 2);
   assert.equal(await prompt.inputValue(), "");
   console.log("Sign-in send passed: Enter, click, draft identity on blur, cancellation, edits, images and continuation.");
+  await page.reload();
+  await prompt.waitFor();
+  const fence = "`".repeat(3);
+  const host = await readFile("src-tauri/src/artifact-runner.html", "utf8");
+  let mounts = 0;
+  await page.route("http://qaartifact.localhost/runner", (route) => {
+    mounts++;
+    return route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      headers: {
+        "Content-Security-Policy":
+          "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'none'; connect-src 'none'",
+      },
+      body: host,
+    });
+  });
+  const html = `<!doctype html><html><title>交互演示</title><body style="margin:0;height:120px"><button onclick="this.textContent=Number(this.textContent)+1;document.body.style.height='1800px'">0</button><script>window.fixtureInjected=true</script></body></html>`;
+  const artifact = fence + "quickask-artifact\n" + html + "\n" + fence;
+  const artifactSwitch = dialog.getByRole("switch", { name: "Interactive Artifacts" });
+  const openSettings = () => page.getByLabel("设置", { exact: true }).click();
+  const dismissSettings = () => page.getByLabel("关闭设置").click();
+  await openSettings();
+  assert.equal(await artifactSwitch.isChecked(), false);
+  await dismissSettings();
+  await prompt.fill("默认设置下收到的作品");
+  await prompt.press("Enter");
+  await page.waitForFunction(() => !!window.fixture.task());
+  assert.equal(await page.evaluate(() => window.fixture.task().interactiveArtifacts), false);
+  await page.evaluate(async (content) => {
+    await window.fixture.stream(content, 1);
+    await window.fixture.event({ ...window.fixture.task(), kind: "completed" });
+  }, artifact);
+  await page.locator(".message.assistant pre").waitFor();
+  assert.equal(mounts, 0, "A completed artifact must stay inert by default");
+  await page.reload();
+  await prompt.waitFor();
+  await openSettings();
+  await artifactSwitch.check();
+  await page.waitForFunction(() => sessionStorage.getItem("artifacts") === "on");
+  await dismissSettings();
+  await page.reload();
+  await prompt.waitFor();
+  await openSettings();
+  assert.equal(await artifactSwitch.isChecked(), true);
+  await dismissSettings();
+  await prompt.fill(artifact);
+  await prompt.press("Enter");
+  await page.waitForFunction(() => !!window.fixture.task());
+  assert.equal(await page.evaluate(() => window.fixture.task().interactiveArtifacts), true);
+  await page.evaluate((content) => window.fixture.stream(content, 1), artifact);
+  await page.locator(".ia-building").waitFor();
+  assert.equal(mounts, 0);
+  await page.evaluate(
+    (content) => window.fixture.stream(content, 2),
+    artifact.slice(0, -3),
+  );
+  await page.evaluate(() =>
+    window.fixture.event({ ...window.fixture.task(), kind: "completed" }),
+  );
+  await page.locator(".message.assistant pre").waitFor();
+  assert.equal(mounts, 0, "An unfinished fence must not start a viewer");
+  await prompt.fill("再做一个交互演示");
+  await prompt.press("Enter");
+  await page.waitForFunction(
+    () => window.fixture.task()?.text === "再做一个交互演示",
+  );
+  await page.evaluate(
+    async (content) => {
+      await window.fixture.stream(content, 1);
+      await window.fixture.event({
+        ...window.fixture.task(),
+        kind: "completed",
+      });
+    },
+    artifact.replace("quickask-artifact", "html") + "\n\n" + artifact,
+  );
+  const expand = page.locator(".ia-expand:enabled");
+  await expand.waitFor();
+  const embedded = page.locator(".ia-slot iframe");
+  const widget = page
+    .frameLocator(".ia-slot iframe")
+    .frameLocator("iframe")
+    .locator("button");
+  assert.equal(mounts, 1);
+  assert.equal(await embedded.getAttribute("sandbox"), "allow-scripts");
+  assert.equal(await page.evaluate(() => window.fixtureInjected), undefined);
+  assert.equal(await widget.evaluate(() => window.origin), "null");
+  await page.waitForFunction(
+    () =>
+      Math.abs(document.querySelector(".ia-slot iframe").clientHeight - 120) <
+      2,
+  );
+  await widget.press("Enter");
+  assert.equal(await widget.innerText(), "1");
+  await page.waitForFunction(
+    () => document.querySelector(".ia-slot iframe").clientHeight > 220,
+  );
+  const list = page.locator("[data-virtuoso-scroller]");
+  const inlineSize = await embedded.boundingBox();
+  assert.ok(
+    inlineSize.height <= 560 &&
+      inlineSize.height <= (await list.boundingBox()).height * 0.8 + 1,
+  );
+  await page.waitForFunction(() => {
+    const list = document.querySelector("[data-virtuoso-scroller]");
+    return list.scrollHeight - list.clientHeight - list.scrollTop < 2;
+  });
+  await list.evaluate(async (el) => {
+    const bottom = el.scrollTop;
+    for (let i = 0; i < 6; i++) {
+      el.dispatchEvent(
+        new WheelEvent("wheel", { deltaY: i % 2 ? -48 : 48, bubbles: true }),
+      );
+      el.scrollTop = bottom - (i % 2 ? 48 : 26);
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  const controlsClear = await page.evaluate(() => {
+    const slot = document
+      .querySelector(".ia-slot iframe")
+      .getBoundingClientRect();
+    const bar = document.querySelector(".ia-bar").getBoundingClientRect();
+    const button = document.querySelector(".bottom-button");
+    const r = button.getBoundingClientRect();
+    return (
+      slot.top >= bar.bottom &&
+      button.contains(
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      )
+    );
+  });
+  assert.ok(
+    controlsClear,
+    "The real DOM frame respects toolbar and return-to-bottom stacking",
+  );
+  await page.getByRole("button", { name: "回到底部" }).click();
+  await page.locator(".bottom-button").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "查看源码" }).click();
+  assert.equal(await page.locator(".ia pre").innerText(), html);
+  await page.getByRole("button", { name: "显示作品" }).click();
+  await page.waitForTimeout(400);
+  const geometry = () =>
+    page.evaluate(async () => [
+      innerWidth,
+      innerHeight,
+      await window.fixture.position(),
+    ]);
+  const beforeExpand = await geometry();
+  async function expandAndWait() {
+    await expand.click();
+    await page.waitForFunction((width) => innerWidth > width, beforeExpand[0]);
+    // Wait for the host transform before computing pointer coordinates inside
+    // the two nested frames. The widget itself never changes position locally.
+    await expand.evaluate((el) =>
+      Promise.all(
+        el
+          .closest(".ia")
+          .getAnimations()
+          .map((a) => a.finished),
+      ),
+    );
+  }
+  await expandAndWait();
+  assert.ok((await embedded.boundingBox()).width > inlineSize.width);
+  assert.equal(await widget.innerText(), "1");
+  await widget.click();
+  assert.equal(await widget.innerText(), "2");
+  await widget.press("Escape");
+  await page.waitForFunction((width) => innerWidth === width, beforeExpand[0]);
+  await page.waitForTimeout(200);
+  assert.deepEqual(await geometry(), beforeExpand);
+  assert.equal(await widget.innerText(), "2");
+  await expandAndWait();
+  await page.getByRole("button", { name: "退出沉浸模式" }).click();
+  await page.waitForFunction((width) => innerWidth === width, beforeExpand[0]);
+  assert.equal(mounts, 1, "Enlarging and restoring must not reload the iframe");
+  assert.equal(await widget.innerText(), "2");
+  await page.getByRole("button", { name: "停止运行" }).click();
+  await page.locator(".ia-placeholder button").click();
+  await expand.waitFor();
+  assert.equal(mounts, 2);
+  assert.equal(await widget.innerText(), "0");
+  await page.waitForFunction(
+    () =>
+      Math.abs(document.querySelector(".ia-slot iframe").clientHeight - 120) <
+      2,
+  );
+  await widget.evaluate(() => {
+    document.body.style.height = "75vh";
+  });
+  await page.waitForFunction(
+    () => document.querySelector(".ia-slot iframe").clientHeight > 220,
+  );
+  const elastic = await widget.evaluate(async () => {
+    for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+    return [innerHeight, document.body.offsetHeight];
+  });
+  assert.ok(
+    elastic[0] > 220 && Math.abs(elastic[0] * 0.75 - elastic[1]) < 2,
+    "A viewport-relative animation must not feed back into an ever smaller iframe",
+  );
+  await widget.evaluate(() => {
+    document.body.style.height = "144px";
+  });
+  await page.waitForFunction(
+    () =>
+      Math.abs(document.querySelector(".ia-slot iframe").clientHeight - 144) <
+      2,
+  );
+  assert.equal(await page.evaluate(() => window.fixtureInjected), undefined);
+  await openSettings();
+  await artifactSwitch.uncheck();
+  await page.waitForFunction(() => sessionStorage.getItem("artifacts") === "off");
+  await embedded.waitFor({ state: "detached" });
+  await dismissSettings();
+  assert.equal(await page.locator(".ia-bar, .ia-slot, [data-artifacts]").count(), 0);
+  assert.ok(await page.locator(".message.assistant pre").count() >= 2);
+  console.log(
+    "Interactive Artifacts passed: opt-in, persistence, sandbox, natural height, scroll, immersion, stateful restoration and opt-out.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Focus UI and existing regressions passed: history collapse/open/send, smooth downward transition, bounded native resizes, reasoning stream/default-open/manual-collapse, timed notice, compact composer/history, default thinking, bounded dialog, shortcut recording, streaming follow/pause/resume, mouse-only history selection.",

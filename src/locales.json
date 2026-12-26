@@ -1,4 +1,100 @@
 {
+  "在新对话首条消息中附加格式说明，并在本地沙箱中运行 AI 生成的交互网页。": {
+    "en": "Add formatting instructions to the first message of new chats and run AI-generated interactive pages in a local sandbox.",
+    "ja": "新しい会話の最初のメッセージに書式の指示を追加し、AI が生成した対話型ページをローカルのサンドボックスで実行します。",
+    "ko": "새 대화의 첫 메시지에 형식 지침을 추가하고 AI가 생성한 대화형 웹페이지를 로컬 샌드박스에서 실행합니다.",
+    "ru": "Добавлять инструкции по формату к первому сообщению нового чата и запускать созданные ИИ интерактивные страницы в локальной песочнице.",
+    "fr": "Ajouter des consignes de mise en forme au premier message de chaque nouvelle discussion et exécuter les pages interactives générées par l’IA dans un bac à sable local.",
+    "es": "Añade instrucciones de formato al primer mensaje de cada chat nuevo y ejecuta las páginas interactivas generadas por IA en un entorno local aislado."
+  },
+  "正在生成交互作品…": {
+    "en": "Building your artifact…",
+    "ja": "作品を生成中…",
+    "ko": "작품 생성 중…",
+    "ru": "Создание интерактивного ответа…",
+    "fr": "Création en cours…",
+    "es": "Creando contenido interactivo…"
+  },
+  "本地运行": {
+    "en": "Runs locally",
+    "ja": "ローカル実行",
+    "ko": "로컬 실행",
+    "ru": "Локальный запуск",
+    "fr": "Exécution locale",
+    "es": "Ejecución local"
+  },
+  "显示作品": {
+    "en": "Show preview",
+    "ja": "プレビューを表示",
+    "ko": "미리 보기",
+    "ru": "Показать результат",
+    "fr": "Afficher l’aperçu",
+    "es": "Ver resultado"
+  },
+  "查看源码": {
+    "en": "View source",
+    "ja": "ソースを表示",
+    "ko": "소스 보기",
+    "ru": "Показать код",
+    "fr": "Voir le code",
+    "es": "Ver código"
+  },
+  "沉浸式放大": {
+    "en": "Expand in this window",
+    "ja": "このウィンドウで拡大",
+    "ko": "현재 창에서 확대",
+    "ru": "Развернуть в этом окне",
+    "fr": "Agrandir dans cette fenêtre",
+    "es": "Ampliar en esta ventana"
+  },
+  "退出沉浸模式": {
+    "en": "Back to chat",
+    "ja": "チャットに戻る",
+    "ko": "대화로 돌아가기",
+    "ru": "Вернуться в чат",
+    "fr": "Retour à la discussion",
+    "es": "Volver al chat"
+  },
+  "运行作品": {
+    "en": "Run artifact",
+    "ja": "作品を実行",
+    "ko": "작품 실행",
+    "ru": "Запустить",
+    "fr": "Exécuter",
+    "es": "Ejecutar"
+  },
+  "重新运行": {
+    "en": "Restart",
+    "ja": "再実行",
+    "ko": "다시 실행",
+    "ru": "Перезапустить",
+    "fr": "Relancer",
+    "es": "Reiniciar"
+  },
+  "停止运行": {
+    "en": "Stop artifact",
+    "ja": "実行を停止",
+    "ko": "실행 중지",
+    "ru": "Остановить",
+    "fr": "Arrêter",
+    "es": "Detener"
+  },
+  "正在载入作品…": {
+    "en": "Loading preview…",
+    "ja": "プレビューを読み込み中…",
+    "ko": "미리 보기 불러오는 중…",
+    "ru": "Загрузка…",
+    "fr": "Chargement…",
+    "es": "Cargando…"
+  },
+  "作品载入失败": {
+    "en": "Could not load the preview",
+    "ja": "プレビューを読み込めません",
+    "ko": "미리 보기를 불러올 수 없습니다",
+    "ru": "Не удалось загрузить",
+    "fr": "Impossible de charger l’aperçu",
+    "es": "No se pudo cargar la vista previa"
+  },
   "交接对话": {
     "en": "Hand off conversation",
     "ja": "会話を引き継ぐ",

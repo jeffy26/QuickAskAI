@@ -1474,7 +1474,7 @@ footer,
   height: max(
     40px,
     min(
-      520px,
+      var(--message-max, 520px),
       calc(
         var(--panel-max) - var(--composer-height) - var(--history-space) -
           var(--notice-height) - 130px

@@ -280,9 +280,14 @@ export const ConversationPane = memo(function ConversationPane({
         )}
       />
       {showBottom && (
-        <button className="bottom-button" onClick={resumeFollow}>
+        <button
+          className="bottom-button"
+          onClick={resumeFollow}
+          aria-label={t("回到底部")}
+          title={t("回到底部")}
+        >
           <ArrowDown size={13} />
-          {t("回到底部")}
+          <span>{t("回到底部")}</span>
         </button>
       )}
     </div>

@@ -36,6 +36,14 @@ Ask DeepSeek if your train gets you home in time for dinner. Then ask Doubao to 
 
 You can cancel while the summary is being written. In the new chat, expand **Summary** to read what was shared or click **View original** to go back.
 
+## Interactive Artifacts
+
+This experiment is off by default. Enable **Settings → General → Interactive Artifacts** and start a new chat. Turning it off stops running artifacts and shows their source as code, including in previous chats.
+
+Ask “How does the launch angle affect a ball’s trajectory?” The AI can illustrate the answer with a live simulation. At any point in that chat, you can ask for a slider, a calculator or a playable game.
+
+Interactive pages run inside the reply and adjust to the available space. Click **Expand in this window** to focus on the artifact. Press **Esc** or click **Back to chat** to return without reloading it. You can also inspect its source, stop it or restart it.
+
 ## A window that changes with the conversation
 
 Ask “Will it snow tomorrow?” and a forecast of snow brings falling flakes to the window. Ask about Lunar New Year and watch the lanterns light up. QuickAskAI checks both the question and the reply using local rules. Click **Stop animation** to return to your usual background.
@@ -76,6 +84,8 @@ If the website is blocked by a dialog, use **Open website** to resolve it in the
 ## Privacy and provider limits
 
 QuickAskAI stores chat history, drafts, attachment copies and separate browser profiles on your device. Prompts and attachments go to the provider you select. Update checks contact GitHub.
+
+With Interactive Artifacts enabled, QuickAskAI appends a formatting instruction to the first message of each new chat. Your local message shows what you typed. The provider’s website may show the full message. Interactive Artifacts run self-contained HTML, CSS and JavaScript in a sandboxed iframe. Avoid entering sensitive information in generated content.
 
 During a handoff, the original provider receives the conversation text in a temporary chat. The next provider receives the summary and your instructions. Images and reasoning are excluded, but the summary may describe information from an image. QuickAskAI tries to remove the temporary chat. If cleanup fails, it may remain in the original provider’s history.
 

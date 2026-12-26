@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::Engine;
+mod artifacts;
 mod browser_window;
 mod external_link;
 mod history_sync;
@@ -95,7 +96,7 @@ fn show_chat(app: &tauri::AppHandle, conversation_id: Option<&str>) {
     if !s.activation.is_ready() {
         return;
     }
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         let was_visible = w.is_visible().unwrap_or(false);
         let activation = s.activation.begin_show();
         let cfg = settings(&s);
@@ -120,12 +121,12 @@ fn hide(app: &tauri::AppHandle) {
     let s = app.state::<State>();
     s.activation.mark_hidden();
     *s.hidden_at.lock().unwrap() = Some(now());
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         let _ = w.hide();
     }
 }
 fn toggle_shortcut(app: &tauri::AppHandle) {
-    let dismiss = app.get_webview_window("main").is_some_and(|window| {
+    let dismiss = app.get_window("main").is_some_and(|window| {
         // A macOS window can be visible behind another app or on another Space.
         window.is_visible().unwrap_or(false)
             && (!cfg!(target_os = "macos")
@@ -142,7 +143,7 @@ fn toggle_shortcut(app: &tauri::AppHandle) {
 }
 fn begin_preparation(app: &tauri::AppHandle, id: &str) -> bool {
     let visible = app
-        .get_webview_window("main")
+        .get_window("main")
         .is_some_and(|w| w.is_visible().unwrap_or(false));
     app.state::<State>()
         .activation
@@ -157,7 +158,7 @@ fn finish_preparation(app: &tauri::AppHandle, id: &str, restore_focus: bool) {
 }
 fn refocus_prepared_window(app: &tauri::AppHandle) {
     let s = app.state::<State>();
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         if !w.is_visible().unwrap_or(false) {
             return;
         }
@@ -399,11 +400,7 @@ async fn rpc(app: &tauri::AppHandle, method: &str, params: Value) -> Result<Valu
                             e,
                             |event| persist_event(&app2, event),
                             |event| {
-                                if event.get("pageIssue").is_some() {
-                                    let _ = app2.emit_to("main", "engine-event", event);
-                                } else {
-                                    let _ = app2.emit("engine-event", event);
-                                }
+                                let _ = app2.emit_to("main", "engine-event", event);
                             },
                         );
                     } else if let Some(id) = v["id"].as_str() {
@@ -568,6 +565,12 @@ async fn engine_call(
             return Err("供应商与会话不匹配，未发送消息".into());
         }
         params["provider"] = json!(provider);
+        if method == "send" {
+            // A delayed login or handoff may have started before the user opted out.
+            params["interactiveArtifacts"] = json!(
+                params["interactiveArtifacts"] == true && settings(&state)["interactiveArtifacts"] == true
+            );
+        }
         if method == "summarize" {
             params["sourceRemoteId"] = conversation["remoteConversationId"].clone();
             params["remoteConversationId"] = Value::Null;
@@ -717,7 +720,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         [cfg.to_string()],
     )?;
     #[cfg(target_os = "macos")]
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window("main") {
         if let Err(error) = window.set_visible_on_all_workspaces(true) {
             startup_log::write(&format!("Could not join Spaces: {error}"));
         }
@@ -820,6 +823,8 @@ fn main() {
     let notice_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool =
         tauri::generate_handler![windows_notice::notice_action];
     tauri::Builder::default()
+        .invoke_system(artifacts::top_frame_ipc())
+        .register_uri_scheme_protocol("qaartifact", artifacts::serve)
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

@@ -1,0 +1,188 @@
+.ia-anchor {
+  margin: 12px 0;
+}
+.ia,
+.ia-building {
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 19%, var(--line));
+  border-radius: 13px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px #3444950b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ia-bar,
+.ia-building {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 10px 9px 12px;
+  background: linear-gradient(100deg, var(--accent-soft), var(--surface) 78%);
+}
+.ia-building {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 15px;
+  gap: 8px;
+}
+.ia-building span,
+.ia-name small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 10px;
+}
+.ia-icon {
+  background: var(--accent);
+  color: white;
+  border-radius: 9px;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+}
+.ia-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  margin-left: 4px;
+  gap: 2px;
+}
+.ia-name > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ia button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 28px;
+  gap: 6px;
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--ink) 65%, var(--muted));
+}
+.ia button:hover:not(:disabled),
+.ia button[aria-pressed="true"],
+.ia button.ia-expand,
+.ia-placeholder button {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.shell[data-artifacts] .message-scroll {
+  --message-max: 700px;
+  container-type: size;
+}
+.ia-slot {
+  position: relative;
+  background: var(--raised);
+  box-shadow: inset 0 1px var(--line);
+  height: var(--ia-natural, 420px);
+  max-height: 560px;
+}
+@supports (height: 1cqh) {
+  .ia-slot {
+    height: var(--ia-natural, max(300px, 66cqw));
+    /* Leave room for the artwork toolbar and adjacent conversation. */
+    max-height: min(560px, 80cqh, max(128px, 100cqh - 74px));
+  }
+}
+.ia-slot iframe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  background: transparent;
+}
+.ia-slot span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.ia-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+}
+.ia-placeholder button,
+.ia[data-immersive] .ia-expand {
+  padding: 0 12px;
+}
+.message .ia pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  max-height: 300px;
+}
+.ia-expand span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ia-expand kbd {
+  color: inherit;
+}
+
+/* Keep the virtualized list at its chat width while the same iframe is
+   raised above it. No portal, reparent, duplicate page or screenshot. */
+:root[data-immersive] .app-wrap {
+  visibility: hidden;
+}
+:root[data-immersive] .message-scroll [data-virtuoso-scroller] {
+  overflow-y: hidden !important;
+}
+.ia[data-immersive] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  z-index: 1000;
+  inset: 12px;
+  margin: 0;
+  visibility: visible;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 16px;
+  box-shadow: var(--window-shadow);
+}
+.ia[data-immersive] .ia-bar {
+  padding: 11px 14px;
+  cursor: grab;
+  user-select: none;
+}
+.ia[data-immersive] .ia-slot,
+.ia[data-immersive] pre,
+.ia[data-immersive] .ia-placeholder {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.ia[data-immersive] pre {
+  padding: 20px;
+  user-select: text;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ia[data-immersive] {
+    animation: ia-expand 180ms ease-out;
+  }
+  @keyframes ia-expand {
+    from {
+      opacity: 0.75;
+      transform: scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}

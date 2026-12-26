@@ -58,6 +58,7 @@ export interface Settings {
     "static" | "custom" | keyof typeof wallpapers | keyof typeof motionThemes;
   sound: boolean;
   notifications: boolean;
+  interactiveArtifacts: boolean;
   hotkey: string;
   newHotkey: string;
   reopen: "timeout" | "new" | "restore";
@@ -90,6 +91,7 @@ export const defaults: Settings = {
   background: "static",
   sound: true,
   notifications: true,
+  interactiveArtifacts: false,
   hotkey: "Ctrl+Alt+Space",
   newHotkey: "Ctrl+N",
   reopen: "timeout",
@@ -109,6 +111,7 @@ export const motionThemes = {
 
 export function loadPreferences(value: Partial<Settings>): Settings {
   const settings = { ...defaults, ...value };
+  settings.interactiveArtifacts = value.interactiveArtifacts === true;
   if (!Object.hasOwn(languages, settings.language))
     settings.language = browserLanguage;
   if (

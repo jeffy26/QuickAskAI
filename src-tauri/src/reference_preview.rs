@@ -155,7 +155,7 @@ pub fn close_reference_preview(caller: Webview) -> Result<(), String> {
         .window()
         .destroy()
         .map_err(|error| error.to_string())?;
-    if let Some(parent) = app.get_webview_window("main") {
+    if let Some(parent) = app.get_window("main") {
         let _ = parent.set_focus();
     }
     Ok(())

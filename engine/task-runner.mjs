@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { summarize } from "./handoff.mjs";
+import { interactiveTurn } from "./artifact-instructions.mjs";
 const idleTimeoutMs = 4 * 60 * 60 * 1000;
 
 export class TaskRunner {
@@ -103,7 +104,11 @@ export class TaskRunner {
         if (task.cancelledBeforeStart) return;
       }
       provider.needsAttention = false;
-      await provider.generate(task, (e) => this.notify(task, e));
+      // Only normal sends reach this queue. Temporary handoff summaries
+      // use a separate provider and must remain plain Markdown.
+      await provider.generate(interactiveTurn(task), (e) =>
+        this.notify(task, e),
+      );
     } catch (error) {
       this.notify(task, {
         kind: "error",

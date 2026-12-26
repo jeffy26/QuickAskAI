@@ -3,6 +3,7 @@ import { ensureFresh } from "./handoff.mjs";
 import { WebProvider } from "./web-provider.mjs";
 import { CompletionStream } from "./protocol.mjs";
 import { renderDeepSeekFragments } from "./deepseek-references.mjs";
+import { originalQuestion } from "./artifact-instructions.mjs";
 import { ChatCapture } from "./chat-capture.mjs";
 const origin = "https://chat.deepseek.com";
 const input = 'textarea:visible, [contenteditable="true"]:visible';
@@ -68,21 +69,27 @@ export class DeepSeek extends WebProvider {
         kind: "sync",
         messages: data.chat_messages
           .filter((m) => ["USER", "ASSISTANT"].includes(m.role))
-          .map((m) => ({
-            id: `remote-${m.message_id}`,
-            remoteMessageId: String(m.message_id),
-            role: m.role === "USER" ? "user" : "assistant",
-            content: (m.fragments || [])
+          .map((m) => {
+            const content = (m.fragments || [])
               .filter((f) => ["REQUEST", "RESPONSE"].includes(f.type))
               .map((f) => f.content || "")
-              .join(""),
-            resolvedContent: renderDeepSeekFragments(m.fragments || [], true),
-            reasoning: (m.fragments || [])
-              .filter((f) => ["THINK", "THINKING"].includes(f.type))
-              .map((f) => f.content || "")
-              .join(""),
-            status: m.status === "FINISHED" ? "complete" : "interrupted",
-          })),
+              .join("");
+            return {
+              id: `remote-${m.message_id}`,
+              remoteMessageId: String(m.message_id),
+              role: m.role === "USER" ? "user" : "assistant",
+              content: m.role === "USER" ? originalQuestion(content) : content,
+              resolvedContent:
+                m.role === "USER"
+                  ? undefined
+                  : renderDeepSeekFragments(m.fragments || [], true),
+              reasoning: (m.fragments || [])
+                .filter((f) => ["THINK", "THINKING"].includes(f.type))
+                .map((f) => f.content || "")
+                .join(""),
+              status: m.status === "FINISHED" ? "complete" : "interrupted",
+            };
+          }),
       });
     }
   }
@@ -253,13 +260,17 @@ export class DeepSeek extends WebProvider {
       await this.ensureEditor(() => this.cancelled);
       if (this.cancelled) throw new Error("已取消，未发送消息。");
       await ensureFresh(this.page, task);
-      if (task.freshHandoff) {
+      if (task.freshHandoff || task.hasArtifactInstructions) {
         const actual = await this.page
           .locator(input)
           .first()
           .evaluate((node) => node.value ?? node.innerText);
         if (actual.replace(/\r\n/g, "\n") !== task.text.replace(/\r\n/g, "\n"))
-          throw Error("DeepSeek 未完整接收交接内容，未发送消息。");
+          throw Error(
+            task.freshHandoff
+              ? "DeepSeek 未完整接收交接内容，未发送消息。"
+              : "DeepSeek 未完整接收输入，未发送消息。",
+          );
       }
       notify({ kind: "prepared" });
       submitted = true;

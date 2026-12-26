@@ -158,6 +158,7 @@ try {
   });
   assert.deepEqual(result, { summary: "summary only", consumed: 25000 });
   assert.equal(bodies[0].endsWith("test summary" + "对话".repeat(12500)), true);
+  assert.equal(bodies[0].includes("Interactive Artifacts"), false);
   assert.equal(events[0].consumed, 25000);
   assert.equal(posts, 1);
   assert.ok(

@@ -49,6 +49,7 @@ import { cleanQianwenHistory } from "./qianwenContent";
 import { AttachmentImage } from "./AttachmentImage";
 import { ShortcutRecorder } from "./ShortcutRecorder";
 import { ConversationPane } from "./ConversationPane";
+import { ArtifactsEnabled } from "./InteractiveArtifact";
 import { HandoffDialog } from "./HandoffDialog";
 import { targetPrompt, type Handoff } from "./handoff";
 import { AnimatedRegion } from "./AnimatedRegion";
@@ -195,6 +196,12 @@ export default function App() {
     resumeScene,
   } = useReplyScene(current?.messages.at(-1));
   const expanded = !!current && current.messages.length > 0;
+  const hasArtifacts = settings.interactiveArtifacts && current?.messages.some(
+    (m) =>
+      m.role === "assistant" &&
+      m.status === "complete" &&
+      m.content.includes("```quickask-artifact"),
+  );
   useEffect(() => {
     if (
       !desktop ||
@@ -489,6 +496,10 @@ export default function App() {
         "app-shown",
         async ({ payload }) => {
           if (document.querySelector(".handoff-dialog[open]")) return;
+          if (document.documentElement.dataset.immersive) {
+            if (!payload.reset && !payload.conversationId) return;
+            document.dispatchEvent(new Event("qa-exit-immersive"));
+          }
           setWakeCount((value) => value + 1);
           if (payload.conversationId) {
             setSettingsOpen(false);
@@ -502,7 +513,10 @@ export default function App() {
         },
       ),
       listen("request-hide", () => hidePanel()),
-      listen("open-settings", () => setSettingsOpen(true)),
+      listen("open-settings", () => {
+        document.dispatchEvent(new Event("qa-exit-immersive"));
+        setSettingsOpen(true);
+      }),
       getCurrentWindow().onFocusChanged(async (e) => {
         if (!e.payload) {
           const cid = state.current.selected;
@@ -527,6 +541,7 @@ export default function App() {
     const handler = (e: KeyboardEvent) => {
       if (
         e.isComposing ||
+        document.documentElement.dataset.immersive ||
         settingsOpen ||
         exportOpen ||
         menuOpen ||
@@ -768,6 +783,7 @@ export default function App() {
           params: {
             provider: c.provider,
             freshHandoff: !!handoff && !c.remoteConversationId,
+            interactiveArtifacts: settings.interactiveArtifacts,
             loginIfNeeded: !handoff && !loginRequired,
             conversationId: c.id,
             requestId,
@@ -844,6 +860,7 @@ export default function App() {
         <div
           className={`shell ${expanded ? "is-expanded" : ""} ${historyOpen ? "history-open" : ""} ${settingsOpen ? "has-settings" : ""} ${settingsOpen || exportOpen ? "has-modal" : ""}`}
           ref={shell}
+          data-artifacts={hasArtifacts || undefined}
           data-scene-exit={leaving || undefined}
         >
           {!hidden && !playing && (
@@ -919,28 +936,30 @@ export default function App() {
                     </button>
                   </div>
                 </header>
-                <ConversationPane
-                  key={selected}
-                  onSource={(id) =>
-                    choose(id).catch((e) => showNotice(String(e)))
-                  }
-                  recovery={
-                    issue
-                      ? {
-                          image: issue.image,
-                          disabled: actionBusy,
-                          open: showPage,
-                          check: () => connect(true),
-                        }
-                      : undefined
-                  }
-                  messages={current?.messages || []}
-                  collapseThroughMessageId={collapseThroughMessageId}
-                  provider={current?.provider || provider}
-                  onRangeChange={(index) => {
-                    scrollIndex.current = index;
-                  }}
-                />
+                <ArtifactsEnabled.Provider value={settings.interactiveArtifacts}>
+                  <ConversationPane
+                    key={selected}
+                    onSource={(id) =>
+                      choose(id).catch((e) => showNotice(String(e)))
+                    }
+                    recovery={
+                      issue
+                        ? {
+                            image: issue.image,
+                            disabled: actionBusy,
+                            open: showPage,
+                            check: () => connect(true),
+                          }
+                        : undefined
+                    }
+                    messages={current?.messages || []}
+                    collapseThroughMessageId={collapseThroughMessageId}
+                    provider={current?.provider || provider}
+                    onRangeChange={(index) => {
+                      scrollIndex.current = index;
+                    }}
+                  />
+                </ArtifactsEnabled.Provider>
               </section>
             )}
           </AnimatedRegion>
@@ -1508,6 +1527,23 @@ function SettingsPanel({
                     <option value="eco">{t("省内存")}</option>
                     <option value="ready">{t("保持就绪")}</option>
                   </select>
+                </div>
+                <div className="setting-row">
+                  <label htmlFor="interactive-artifacts">
+                    Interactive Artifacts
+                    <small id="interactive-artifacts-description">
+                      {t("在新对话首条消息中附加格式说明，并在本地沙箱中运行 AI 生成的交互网页。")}
+                    </small>
+                  </label>
+                  <input
+                    id="interactive-artifacts"
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Interactive Artifacts"
+                    aria-describedby="interactive-artifacts-description"
+                    checked={draft.interactiveArtifacts}
+                    onChange={(e) => set("interactiveArtifacts", e.target.checked)}
+                  />
                 </div>
               </>
             )}

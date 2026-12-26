@@ -1,7 +1,7 @@
 {
   "identifier": "main",
   "description": "Local QuickAskAI UI only",
-  "windows": ["main"],
+  "webviews": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

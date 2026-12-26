@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body, iframe { display: block; margin: 0; border: 0; width: 100%; height: 100%; overflow: hidden }
+  </style>
+</head>
+<body>
+<iframe title="Interactive Artifacts" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+<script>
+  // Only a bounded height and an escape request leave the inner sandbox.
+  // No HTML is interpolated into this document or evaluated by the chat.
+  const inner = document.querySelector("iframe");
+  let started = false;
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (event.source === parent && !started && data?.type === "qa-mount" &&
+        typeof data.html === "string" && data.html.length <= 524288) {
+      started = true;
+      const source = data.html.replace(/^<!doctype\s+html\s*>/i, "");
+      // Avoid letting a high-DPI canvas's backing dimensions set the minimum
+      // height of its flex container after returning from a larger viewport.
+      inner.srcdoc = "<!doctype html><style>:where(canvas){max-width:100%;max-height:100vh}html{scrollbar-width:thin;scrollbar-color:#80808080 transparent}</style><script>(" + observe.toString() + ")()<\/script>" + source;
+    } else if (started && event.source === inner.contentWindow && event.origin === "null") {
+      if (data?.type === "qa-height" && Number.isFinite(data.height)) {
+        parent.postMessage({type:"qa-height",height: Math.max(0,Math.min(4096, data.height))},"*");
+      } else if (data?.type === "qa-escape") {
+        parent.postMessage({type:"qa-escape"},"*");
+      }
+    }
+  });
+
+  function observe() {
+    addEventListener("keydown", event => {
+      if (event.key === "Escape" && event.isTrusted) parent.postMessage({type:"qa-escape"},"*");
+    }, true);
+    addEventListener("DOMContentLoaded", () => {
+      let scheduled = false, previous = -1, lastWidth = 0, lastHeight = 0;
+      const measure = () => {
+        scheduled = false;
+        const body = document.body;
+        const bounds = body.getBoundingClientRect();
+        const bottom = scrollY + Math.max(bounds.bottom, bounds.top + body.scrollHeight) +
+          (parseFloat(getComputedStyle(body).marginBottom) || 0);
+        // A 100vh page needs a proportional viewport. A short document
+        // should shrink to its actual height, including the body's margins.
+        const height = bounds.height || body.scrollHeight ? Math.ceil(bottom) : 0;
+        if (height !== previous || innerWidth !== lastWidth || innerHeight !== lastHeight) {
+          // A scene sized in vh (e.g. 75vh) would otherwise shrink its
+          // own viewport on every observation. Let the chat size it.
+          const followsViewport = innerWidth === lastWidth && height < innerHeight &&
+            (height - previous) * (innerHeight - lastHeight) > 0;
+          previous = height;
+          lastWidth = innerWidth;
+          lastHeight = innerHeight;
+          parent.postMessage({type:"qa-height",height:followsViewport ? 0 : height}, "*");
+        }
+      };
+      const schedule = () => {
+        if (!scheduled) { scheduled = true; requestAnimationFrame(measure); }
+      };
+      const sizes = new ResizeObserver(schedule);
+      sizes.observe(document.body);
+      sizes.observe(document.documentElement);
+      addEventListener("load",schedule);
+      addEventListener("resize",schedule);
+      measure();
+    }, {once:true});
+  }
+</script>
+</body>
+</html>

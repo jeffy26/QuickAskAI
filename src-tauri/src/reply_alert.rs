@@ -25,7 +25,7 @@ fn channels(settings: &Value, foreground: bool) -> (bool, bool) {
 }
 
 pub fn foreground(app: &AppHandle) -> bool {
-    let Some(window) = app.get_webview_window("main") else {
+    let Some(window) = app.get_window("main") else {
         return true;
     };
     #[cfg(windows)]
@@ -57,7 +57,7 @@ pub fn deliver(app: &AppHandle, provider: &str, conversation_id: &str, foregroun
     #[cfg(windows)]
     crate::windows_notice::publish(app, provider, conversation_id, &prefs);
     #[cfg(target_os = "macos")]
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window("main") {
         let count = UNREAD.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let _ = window.set_badge_count(Some(count));
     }
@@ -91,7 +91,7 @@ pub fn clear_badge(_app: &AppHandle) {
     #[cfg(windows)]
     crate::windows_notice::clear(_app);
     #[cfg(target_os = "macos")]
-    if let Some(window) = _app.get_webview_window("main") {
+    if let Some(window) = _app.get_window("main") {
         UNREAD.store(0, std::sync::atomic::Ordering::Relaxed);
         let _ = window.set_badge_count(None);
     }
