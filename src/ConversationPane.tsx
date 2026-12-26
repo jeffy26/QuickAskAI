@@ -196,10 +196,12 @@ export const ConversationPane = memo(function ConversationPane({
     // A slow Markdown render can batch several chunks into one frame.
     // Limit normal tracking to about one paragraph per paint, but still
     // catch up proportionally when reopening a long chat or jumping to end.
-    const limit = Math.max(32, remaining * 0.15);
+    const limit = Math.max(36, remaining * 0.16);
+    // A 1px-per-frame tail stalls on low-refresh displays. Use elapsed
+    // time for the final few pixels too, clamped to the real bottom below.
     const step = Math.min(
       limit,
-      Math.max(1, remaining * (1 - Math.exp(-elapsed / 60))),
+      Math.max(1, elapsed / 10, remaining * (1 - Math.exp(-elapsed / 54))),
     );
     el.scrollTop = Math.min(bottom, el.scrollTop + step);
     scheduled.current = requestAnimationFrame(followFrame);
