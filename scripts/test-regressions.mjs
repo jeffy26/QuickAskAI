@@ -183,7 +183,7 @@ try {
   await page.evaluate(() => {
     window.transitionStart = window.fixture.calls.length;
     window.transitionFrames = [];
-    const start = performance.now();
+    let start;
     const sample = () => {
       window.transitionFrames.push({
         time: performance.now() - start,
@@ -205,7 +205,12 @@ try {
       });
       if (performance.now() - start < 650) requestAnimationFrame(sample);
     };
-    requestAnimationFrame(sample);
+    // Playwright may spend several frames waiting for a clickable history
+    // row. Start at the user action, before React's click handler runs.
+    document.addEventListener("click", () => {
+      start = performance.now();
+      sample();
+    }, { capture: true, once: true });
   });
   await page.getByRole("option").first().click();
   await page.locator(".conversation-panel .message").last().waitFor();
@@ -238,7 +243,8 @@ try {
   );
   assert.ok(
     new Set(motion.frames.map((f) => Math.round(f.y))).size > 4,
-    "Content should animate through intermediate positions",
+    "Content should animate through intermediate positions: " +
+      JSON.stringify(motion.frames.map((f) => [Math.round(f.time), Math.round(f.y)])),
   );
   for (let i = 1; i < motion.frames.length; i++)
     assert.ok(

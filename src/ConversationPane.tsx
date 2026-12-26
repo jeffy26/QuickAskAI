@@ -193,7 +193,14 @@ export const ConversationPane = memo(function ConversationPane({
         ? 16
         : Math.min(now - previousFrame.current, 34);
     previousFrame.current = now;
-    const step = Math.max(1, remaining * (1 - Math.exp(-elapsed / 72)));
+    // A slow Markdown render can batch several chunks into one frame.
+    // Limit normal tracking to about one paragraph per paint, but still
+    // catch up proportionally when reopening a long chat or jumping to end.
+    const limit = Math.max(32, remaining * 0.15);
+    const step = Math.min(
+      limit,
+      Math.max(1, remaining * (1 - Math.exp(-elapsed / 60))),
+    );
     el.scrollTop = Math.min(bottom, el.scrollTop + step);
     scheduled.current = requestAnimationFrame(followFrame);
   }, []);
@@ -267,7 +274,7 @@ export const ConversationPane = memo(function ConversationPane({
     return {
       message,
       recovery: message === latestReply ? recovery : undefined,
-      onSource,
+      onSource: message.handoff ? onSource : undefined,
       provider,
       reasoningOpen:
         manual?.thinking === thinking
