@@ -36,12 +36,28 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb openbox x11-utils
+      - run: npm ci
+      - name: Verify macOS window reuse and verification takeover
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/test-provider-session.mjs --managed --window-cycle
+          node scripts/test-qianwen-images.mjs --managed --window-cycle
+      - name: Verify Linux window reuse and verification takeover
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -e -c '
+            openbox > /tmp/quickask-openbox.log 2>&1 &
+            for i in {1..50}; do
+              if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; then break; fi
+              sleep 0.1
+            done
+            node scripts/test-provider-session.mjs --managed --window-cycle
+            node scripts/test-qianwen-images.mjs --managed --window-cycle
+          '
       - run: rustup update stable --no-self-update
       - run: rustup default stable
-      - run: npm ci
       - name: Test login cache, handoff prompts, stream handling and provider state
-        if: runner.os == 'Windows' || runner.os == 'macOS'
         run: npm test
       - name: Verify background handoff and source tab restoration
         run: node scripts/test-handoff.mjs
@@ -68,6 +84,15 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: npm run package -- --ci --config src-tauri/tauri.release.conf.json
       - run: node scripts/release.mjs stage ${{ matrix.platform }}
+      - name: Test Windows browser session restoration and image verification
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          QUICKASK_HOST_EXE: ${{ github.workspace }}/src-tauri/target/release/quickaskai.exe
+        run: |
+          node scripts/test-provider-session.mjs --managed --window-cycle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/test-qianwen-images.mjs --managed --window-cycle
       - name: Verify macOS signing and packaged login engine
         if: runner.os == 'macOS'
         run: bash scripts/test-macos.sh "$(uname -m)"

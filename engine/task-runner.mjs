@@ -180,13 +180,15 @@ export class TaskRunner {
       if (!this.running && !this.controlBusy) this.scheduleIdle();
     }
   }
-  async control(id, method) {
+  async control(id, method, remoteId) {
     if (this.running || this.controlBusy)
       throw new Error("请等待当前操作结束。");
     this.controlBusy = true;
     clearTimeout(this.idle);
     try {
       if (this.warming) await this.warming;
+      if (id === "qianwen" && method === "showPage")
+        return this.provider(id).showPage(remoteId);
       return await this.provider(id)[method]();
     } finally {
       this.controlBusy = false;

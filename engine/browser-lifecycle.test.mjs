@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import {
   WebProvider,
-  isLoginNavigationError,
+  isNavigationContextError,
   connectionFailure,
 } from "./web-provider.mjs";
 
@@ -26,13 +26,13 @@ test("website changes and network failures are not evidence of logout", () => {
   );
 });
 
-test("login retries only navigation-invalidated observations, never closures or unrelated failures", () => {
+test("only navigation-invalidated reads are retryable, never closures or unrelated failures", () => {
   for (const message of [
     "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
     "Protocol error (Runtime.callFunctionOn): Cannot find context with specified id",
     "Cannot find context with id 42",
   ])
-    assert.ok(isLoginNavigationError(Error(message)), message);
+    assert.ok(isNavigationContextError(Error(message)), message);
   for (const message of [
     "Target page, context or browser has been closed",
     "登录窗口已关闭。",
@@ -41,7 +41,7 @@ test("login retries only navigation-invalidated observations, never closures or 
     "Navigation timeout 45000ms exceeded",
     "Protocol error (Network.getResponseBody): No resource with given identifier found",
   ])
-    assert.equal(isLoginNavigationError(Error(message)), false, message);
+    assert.equal(isNavigationContextError(Error(message)), false, message);
 });
 
 function fixture() {

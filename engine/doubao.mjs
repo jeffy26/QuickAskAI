@@ -1,8 +1,14 @@
 import { clearPromotions } from "./page-recovery.mjs";
 import { ensureFresh } from "./handoff.mjs";
 import { join } from "node:path";
-import { WebProvider, delay, restrictionFromText } from "./web-provider.mjs";
+import {
+  WebProvider,
+  delay,
+  isNavigationContextError,
+  restrictionFromText,
+} from "./web-provider.mjs";
 import { DoubaoCapture } from "./doubao-capture.mjs";
+import { isTemporaryDoubaoId } from "./doubao-protocol.mjs";
 import { reconcileResponse } from "./response-snapshot.mjs";
 import { generationProgress } from "./generation-progress.mjs";
 import { clickSendButton, clickWebsiteControl } from "./send-button.mjs";
@@ -28,6 +34,7 @@ export class Doubao extends WebProvider {
       origin: home,
       profile: join(dir, "browser-profile"),
       input: doubaoInput,
+      keepWindow: true,
     });
     this.cancelled = false;
   }
@@ -107,7 +114,9 @@ export class Doubao extends WebProvider {
       .waitFor({ timeout: 20000 });
     state = await this.loginState();
     if (state.dialogOpen || state.loggedIn) return;
-    if (state.loginVisible) {
+    if (state.loginVisible && (await this.loginPromptPersists(button))) {
+      state = await this.loginState();
+      if (state.dialogOpen || state.loggedIn || !state.loginVisible) return;
       try {
         await button.click({ timeout: 1500 });
       } catch (error) {
@@ -143,12 +152,15 @@ export class Doubao extends WebProvider {
         ? url.pathname.match(/^\/chat\/([A-Za-z0-9_-]+)\/?$/)?.[1]
         : null;
     return id &&
+      !isTemporaryDoubaoId(id) &&
       !["new-thread", "create-image", "settings", "recent", "new"].includes(id)
       ? id
       : null;
   }
   async ready(remoteId, phase = () => {}) {
     this.assertAvailable();
+    if (isTemporaryDoubaoId(remoteId))
+      throw new Error("豆包未确认原会话编号，未发送消息。请到官网核对原对话。");
     phase("connecting");
     const target = remoteId ? `${home}${encodeURIComponent(remoteId)}` : fresh;
     await this.open(false, target);
@@ -312,9 +324,19 @@ export class Doubao extends WebProvider {
       publishedValue;
     let remoteId = task.remoteConversationId,
       pageAnswer,
-      result;
+      result,
+      submittedPage,
+      replaced = false;
+    const onDocument = () => {
+      replaced = true;
+    };
     const snapshot = (value) => {
       if (!value) return;
+      // The stream callback (and the error handler) can run before the next
+      // polling iteration verifies the conversation ID.
+      const streamId = capture?.stream.remoteId;
+      const expected = remoteId || (this.page && this.remoteId());
+      if (streamId && expected && streamId !== expected) return;
       clearTimeout(timer);
       timer = null;
       const key =
@@ -339,13 +361,13 @@ export class Doubao extends WebProvider {
         reasoningTitle: value.reasoningTitle || "",
       });
     };
-    const remote = () => {
+    const verifyConversation = () => {
       const fromPage = this.remoteId(),
         fromStream = capture?.stream.remoteId;
       if (
-        task.remoteConversationId &&
-        ((fromPage && fromPage !== task.remoteConversationId) ||
-          (fromStream && fromStream !== task.remoteConversationId))
+        remoteId &&
+        ((fromPage && fromPage !== remoteId) ||
+          (fromStream && fromStream !== remoteId))
       )
         throw new Error(
           "豆包返回了不同的官网会话，已保留内容，请检查官网，未自动重发。",
@@ -359,7 +381,7 @@ export class Doubao extends WebProvider {
         remoteId = id;
         notify({ kind: "remote", remoteConversationId: id });
       }
-      return remoteId;
+      return fromPage;
     };
     try {
       const readiness = await this.readyForSend(task, progress.phase);
@@ -422,6 +444,8 @@ export class Doubao extends WebProvider {
       await ensureFresh(this.page, task);
       notify({ kind: "prepared" });
       progress.phase("submitting");
+      submittedPage = this.page;
+      submittedPage.once("domcontentloaded", onDocument);
       capture.armed = true;
       await clickSendButton(this.page, {
         button: doubaoSend,
@@ -442,9 +466,16 @@ export class Doubao extends WebProvider {
         stableSince = 0,
         networkFinishedAt = 0;
       while (Date.now() < end && !this.cancelled) {
-        remote();
+        const pageId = verifyConversation();
         if (capture.fatal)
           throw capture.error || new Error("豆包拒绝了本次请求。");
+        // When the new document takes over before the response headers,
+        // only the matching, completed website round can confirm delivery.
+        const responseLost =
+          replaced &&
+          submitted &&
+          !capture.requestId &&
+          capture.candidates.size === 1;
         if (
           capture.done &&
           !capture.error &&
@@ -460,6 +491,7 @@ export class Doubao extends WebProvider {
           }
         }
         if (
+          pageId &&
           Date.now() - lastRead >= 64 &&
           (capture.fallback ||
             capture.error ||
@@ -467,11 +499,23 @@ export class Doubao extends WebProvider {
             capture.done)
         ) {
           lastRead = Date.now();
-          pageAnswer = await doubaoPageRound(this.page, {
-            question: task.text,
-            beforeKeys,
-            expectedImages: task.attachments?.length || 0,
-          });
+          // A new chat may replace the document during this read. Keep the
+          // original network listener and deadline. Never replay the click.
+          let round;
+          try {
+            round = await doubaoPageRound(this.page, {
+              question: task.text,
+              beforeKeys,
+              expectedImages: task.attachments?.length || 0,
+            });
+          } catch (error) {
+            if (!isNavigationContextError(error) || this.page.isClosed())
+              throw error;
+          }
+          // Validate the tab again after the await, before publishing any DOM text.
+          pageAnswer = verifyConversation() === pageId ? round : null;
+          if (!pageAnswer?.complete) stableKey = "";
+          if (capture.fatal || this.cancelled) continue;
           if (
             pageAnswer?.content ||
             pageAnswer?.reasoning ||
@@ -497,12 +541,20 @@ export class Doubao extends WebProvider {
               pageAnswer.complete
             )
               snapshot(pageAnswer);
-            if (submitted && capture.done && pageAnswer.complete && remoteId) {
+            if (
+              submitted &&
+              (capture.done || responseLost) &&
+              pageAnswer.complete &&
+              remoteId
+            ) {
               const key = pageAnswer.content + "\0" + pageAnswer.reasoning;
               if (key !== stableKey) {
                 stableKey = key;
                 stableSince = Date.now();
-              } else if (!capture.error || Date.now() - stableSince >= 160) {
+              } else if (
+                (!capture.error && !responseLost) ||
+                Date.now() - stableSince >= 160
+              ) {
                 result = pageAnswer;
                 break;
               }
@@ -514,10 +566,9 @@ export class Doubao extends WebProvider {
             "豆包尚未确认提交，请到官网核对后再重试，未自动重发。",
           );
         if (
-          capture.done &&
+          (capture.done || responseLost) &&
           Date.now() - started > 20000 &&
-          !pageAnswer?.content &&
-          !capture.stream.content
+          (!remoteId || (!pageAnswer?.content && !capture.stream.content))
         )
           throw new Error("豆包回复无法读取，请到官网查看，未自动重发。");
         await delay(32);
@@ -569,6 +620,7 @@ export class Doubao extends WebProvider {
       });
     } finally {
       clearTimeout(timer);
+      submittedPage?.off("domcontentloaded", onDocument);
       capture?.dispose();
       await cdp?.detach().catch(() => {});
     }

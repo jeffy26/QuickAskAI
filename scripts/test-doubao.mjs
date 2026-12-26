@@ -104,7 +104,7 @@ const upload=async e=>{await Promise.all([...e.target.files].map(async file=>{co
 const fileInput=document.querySelector('input[type=file]');if(fileInput)fileInput.onchange=upload;
 const uploadButton=document.querySelector('[data-testid="upload_file_button"]');if(uploadButton)uploadButton.onclick=()=>{const menu=document.createElement('div');menu.setAttribute('role','menu');const item=document.createElement('button');item.setAttribute('role','menuitem');item.textContent='上传本地文件';item.onclick=()=>{const input=document.createElement('input');input.type='file';input.hidden=true;input.onchange=async e=>{window.choosers++;await upload(e);input.remove();menu.remove();};document.querySelector('[data-testid="chat_input"]').append(input);input.click();};menu.append(item);document.body.append(menu);};
 stop.onclick=()=>{window.stopped=true;stop.hidden=true;send.hidden=false;};
-send.onclick=async()=>{const text=editor.value,images=[...cards.querySelectorAll('[data-kind="image"]')].map(c=>({name:c.title||c.getAttribute('aria-label'),src:c.querySelector('[data-preview]').src}));if(window.uploading)throw Error('sent before upload completion');history.replaceState(null,'','/chat/${id}');const u=document.createElement('div');u.className='inner-item-test';u.dataset.messageId='user-'+(++seq);u.innerHTML='<div class="bg-g-send-msg-bubble"><div data-testid="message_text_content"></div></div>';u.querySelector('[data-testid="message_text_content"]').textContent=text;for(const img of images){const box=document.createElement('div');box.dataset.testid='message_image_content';const node=document.createElement('img');node.src=img.src;box.append(node);u.append(box);}document.querySelector('#messages').append(u);const a=document.createElement('div');a.className='inner-item-test';a.dataset.messageId='answer-'+seq;a.innerHTML='<div class="thinking-content"><div class="flow-markdown-body"></div></div><div class="flow-markdown-body answer"></div>';document.querySelector('#messages').append(a);stop.hidden=false;send.hidden=true;const response=await fetch('https://www.doubao.com/chat/completion',{method:'POST',body:JSON.stringify({text,images,session:'${id}',uploading:window.uploading,model:model.textContent})});await response.text();if(!response.ok)return;const thinking=a.querySelector('.thinking-content .flow-markdown-body');thinking.textContent='先分析';window.firstRenderedAt=Date.now();await new Promise(r=>setTimeout(r,350));thinking.textContent='先分析，再检查上下文';await new Promise(r=>setTimeout(r,350));a.querySelector('.answer').innerHTML='<p>**本轮** '+${JSON.stringify(id)}+' 的回答</p><pre><code class="language-js">const x = 1;</code></pre>';const actions=document.createElement('div');actions.dataset.testid='control_bar_action_list';actions.innerHTML='<button>复制</button>';a.append(actions);cards.replaceChildren();editor.value='';update();stop.hidden=true;send.hidden=false;if(${offerAfterReply}&&seq===1)window.openDialog(true);};
+send.onclick=async()=>{const text=editor.value,images=[...cards.querySelectorAll('[data-kind="image"]')].map(c=>({name:c.title||c.getAttribute('aria-label'),src:c.querySelector('[data-preview]').src}));if(window.uploading)throw Error('sent before upload completion');history.replaceState(null,'','/chat/${mode === "early-navigation" ? "local_1234567890123456" : id}');const u=document.createElement('div');u.className='inner-item-test';u.dataset.messageId='user-'+(++seq);u.innerHTML='<div class="bg-g-send-msg-bubble"><div data-testid="message_text_content"></div></div>';u.querySelector('[data-testid="message_text_content"]').textContent=text;for(const img of images){const box=document.createElement('div');box.dataset.testid='message_image_content';const node=document.createElement('img');node.src=img.src;box.append(node);u.append(box);}document.querySelector('#messages').append(u);const a=document.createElement('div');a.className='inner-item-test';a.dataset.messageId='answer-'+seq;a.innerHTML='<div class="thinking-content"><div class="flow-markdown-body"></div></div><div class="flow-markdown-body answer"></div>';document.querySelector('#messages').append(a);stop.hidden=false;send.hidden=true;const response=await fetch('https://www.doubao.com/chat/completion',{method:'POST',body:JSON.stringify({text,images,session:'${id}',uploading:window.uploading,model:model.textContent})});await response.text();if(!response.ok)return;const thinking=a.querySelector('.thinking-content .flow-markdown-body');thinking.textContent='先分析';window.firstRenderedAt=Date.now();await new Promise(r=>setTimeout(r,350));thinking.textContent='先分析，再检查上下文';await new Promise(r=>setTimeout(r,350));a.querySelector('.answer').innerHTML='<p>**本轮** '+${JSON.stringify(id)}+' 的回答</p><pre><code class="language-js">const x = 1;</code></pre>';const actions=document.createElement('div');actions.dataset.testid='control_bar_action_list';actions.innerHTML='<button>复制</button>';a.append(actions);cards.replaceChildren();editor.value='';update();stop.hidden=true;send.hidden=false;if(${offerAfterReply}&&seq===1)window.openDialog(true);};
 </script>`;
 try {
   await context.route("**/*", async (route) => {
@@ -112,6 +112,18 @@ try {
       url = new URL(request.url());
     if (request.method() === "GET" && url.origin === "https://www.doubao.com") {
       navigations++;
+      if (url.searchParams.has("resumed")) {
+        if (mode === "normal")
+          return route.fulfill({ contentType: "text/html", body: "<main></main>" });
+        return route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          body: `<main>
+            <div data-message-id="user-new"><div data-testid="message_text_content">你好</div></div>
+            <div data-message-id="reply-new"><div class="flow-markdown-body">跳转后的回答</div>
+            <div data-testid="control_bar_action_list"></div></div>
+          </main><button data-testid="chat_input_send_button">发送</button>`,
+        });
+      }
       const id =
         url.pathname.startsWith("/chat/new-thread/") ||
         url.pathname === "/chat/"
@@ -141,6 +153,14 @@ try {
       const data = JSON.parse(request.postData());
       posts.push(data);
       records[data.session].push(data.text);
+      if (mode === "early-navigation") {
+        // No response headers reach the original tab before the redirect.
+        await page.evaluate(() => {
+          setTimeout(() => location.replace("/chat/B?resumed=1"), 120);
+        });
+        await page.waitForURL("**/chat/B?resumed=1");
+        return route.abort();
+      }
       if (mode === "cancel") await new Promise((r) => setTimeout(r, 1300));
       return route.fulfill({
         status: mode === "denied" ? 429 : 200,
@@ -381,6 +401,86 @@ try {
   );
   assert.equal(posts.at(-1).session, "A");
   assert.equal(posts.length, beforeLegacyFailure + 2);
+  mode = "early-navigation";
+  const priorPosts = posts.length;
+  const timeout = setTimeout(() => provider.cancel(), 10000);
+  try {
+    events = await run(undefined, "你好");
+  } finally {
+    clearTimeout(timeout);
+  }
+  assert.equal(posts.length, priorPosts + 1);
+  assert.deepEqual(
+    events
+      .filter((e) => e.kind === "remote")
+      .map((e) => e.remoteConversationId),
+    ["B"],
+  );
+  assert.equal(events.at(-1).kind, "completed", JSON.stringify(events.at(-1)));
+  assert.equal(
+    events.filter((e) => e.kind === "delta").at(-1).content,
+    "跳转后的回答",
+  );
+
+  // Destroy a real execution context during the first post-send read. No
+  // second send is allowed, even if a different chat shows the same question.
+  const evaluate = page.evaluate.bind(page);
+  for (const [destination, transport] of [
+    ["B", "normal"],
+    ["B", "missing-body"],
+    ["A", "missing-body"],
+  ]) {
+    mode = transport;
+    const count = posts.length;
+    let navigated = false;
+    page.evaluate = async (fn, arg) => {
+      if (!navigated && arg?.question === "你好") {
+        navigated = true;
+        await page.waitForFunction(() => window.firstRenderedAt);
+        return evaluate(
+          (target) => {
+            location.replace(target);
+            return new Promise(() => {});
+          },
+          "/chat/" + destination + "?resumed=1",
+        );
+      }
+      return evaluate(fn, arg);
+    };
+    try {
+      events = await run(undefined, "你好");
+    } finally {
+      page.evaluate = evaluate;
+    }
+    assert.ok(navigated);
+    assert.equal(posts.length, count + 1);
+    assert.equal(events.filter((e) => e.kind === "submitted").length, 1);
+    assert.equal(
+      events.find((e) => e.kind === "remote")?.remoteConversationId,
+      "B",
+    );
+    if (destination === "B") {
+      assert.equal(
+        events.at(-1).kind,
+        "completed",
+        JSON.stringify(events.at(-1)),
+      );
+      assert.equal(events.at(-1).remoteConversationId, "B");
+      const reply = events.filter((e) => e.kind === "delta").at(-1).content;
+      if (mode === "normal") assert.match(reply, /^回答 B:/);
+      else assert.equal(reply, "跳转后的回答");
+    } else {
+      assert.equal(events.at(-1).status, "uncertain");
+      assert.match(events.at(-1).detail, /会话/);
+      assert.ok(
+        !events.some((e) => e.remoteConversationId === "A" || e.content),
+      );
+    }
+  }
+  console.log(
+    "DOUBAO_NAVIGATION_OK: temporary ID, early redirect, surviving stream, recovered DOM, unrelated chat and one POST per turn.",
+  );
+  mode = "normal";
   const before = posts.length;
   uploadFailed = true;
   events = await run("A", "新版附件上传失败", [images[0]]);
@@ -424,6 +524,7 @@ try {
   assert.equal(events.at(-1).status, "uncertain");
   assert.equal(events.at(-1).pageIssue, undefined);
   assert.ok(!events.some((e) => e.remoteConversationId === "WRONG"));
+  assert.ok(!events.some((e) => e.kind === "delta" && e.content));
   mode = "denied";
   events = await run("A", "服务限制");
   assert.equal(events.at(-1).kind, "error");

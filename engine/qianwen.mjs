@@ -6,8 +6,16 @@ import { QianwenCapture } from "./qianwen-capture.mjs";
 import { reconcileResponse } from "./response-snapshot.mjs";
 import { generationProgress } from "./generation-progress.mjs";
 import { clickSendButton, clickWebsiteControl } from "./send-button.mjs";
-import { qianwenRoundIds, readQianwenRound } from "./qianwen-page.mjs";
-import { prepareQianwenMessage, composerState } from "./qianwen-composer.mjs";
+import {
+  hasQianwenVerification,
+  qianwenRoundIds,
+  readQianwenRound,
+} from "./qianwen-page.mjs";
+import {
+  prepareQianwenMessage,
+  composerState,
+  normalized,
+} from "./qianwen-composer.mjs";
 import {
   uploadQianwenImages,
   waitForQianwenImages,
@@ -15,6 +23,7 @@ import {
 const origin = "https://www.qianwen.com";
 const input = '[role="textbox"][contenteditable="true"]:visible';
 const reasoningGraceMs = 600;
+const verificationReason = "网页需要安全验证";
 
 // The newer toggle keeps its label in both states. Older clients display
 // the active mode as the label of a menu button.
@@ -40,32 +49,63 @@ export class Qianwen extends WebProvider {
       origin,
       profile: join(dir, "browser-profile"),
       input,
+      keepWindow: true,
     });
     this.cancelled = false;
   }
-  loginPrompt() {
-    return super
-      .loginPrompt()
-      .or(
-        this.page
-          .getByText("登录", { exact: true })
-          .filter({ visible: true })
-          .and(
-            this.page.locator(
-              ":not(.qk-markdown *, .chat-round *, [contenteditable], [contenteditable] *)",
-            ),
-          ),
+  loginButton() {
+    return this.page
+      .getByText("登录", { exact: true })
+      .filter({ visible: true })
+      .and(
+        this.page.locator(
+          ":not(.qk-markdown *, .chat-round *, [contenteditable], [contenteditable] *)",
+        ),
       );
+  }
+  loginPrompt() {
+    return super.loginPrompt().or(this.loginButton());
   }
   async showLogin() {
     await this.page.locator(input).first().waitFor();
-    const login = this.page
-      .getByText("登录", { exact: true })
-      .filter({ visible: true });
-    if (await login.count()) await login.first().click();
+    const login = this.loginButton().and(
+      this.page.locator(':not([role="dialog"] *)'),
+    );
+    if (await this.loginPromptPersists(login))
+      await login.first().click({ timeout: 1500 });
+  }
+  async checkVerification() {
+    if (!(await hasQianwenVerification(this.page))) return;
+    this.needsAttention = true;
+    if (!this.blocked) {
+      console.error("[session] 千问 security verification required");
+      await this.block(verificationReason);
+    }
+    throw Error("请先在千问网页完成安全验证。");
+  }
+  async inspectRestriction() {
+    await this.checkVerification();
+    await super.inspectRestriction();
+  }
+  async checkPage(refresh) {
+    // A refresh could remove the verification prompt before the user sees it.
+    await this.checkVerification();
+    return super.checkPage(refresh);
+  }
+  async showPage(remoteId) {
+    // A saved uncertain turn can outlive the original tab. Prefer the live
+    // verification dialog, otherwise open only the saved Qianwen chat.
+    const target =
+      typeof remoteId === "string" &&
+      /^[a-zA-Z0-9_-]+$/.test(remoteId) &&
+      !(await hasQianwenVerification(this.page))
+        ? `${origin}/chat/${remoteId}`
+        : undefined;
+    return super.showPage(target);
   }
   async ready(remoteId, phase = () => {}) {
     this.assertAvailable();
+    await this.checkVerification();
     phase("connecting");
     const target = remoteId
       ? `${origin}/chat/${encodeURIComponent(remoteId)}`
@@ -125,7 +165,7 @@ export class Qianwen extends WebProvider {
       await delay(80);
     } while (Date.now() < deadline);
     if (!state) throw Error("无法确认千问的模式，未发送消息。");
-    if (state.on === on) return;
+    if (state.on === on) return control;
     await clickWebsiteControl(this.page, {
       locator: control,
       cancelled,
@@ -147,7 +187,7 @@ export class Qianwen extends WebProvider {
     while (Date.now() < end) {
       if (cancelled()) throw Error("已取消，未发送消息。");
       const current = await readThinking(control);
-      if (current?.toggle === state.toggle && current.on === on) return;
+      if (current?.toggle === state.toggle && current.on === on) return control;
       await delay(50);
     }
     throw Error(`千问未切换到「${expected}」，未发送消息。内容已保留。`);
@@ -264,7 +304,10 @@ export class Qianwen extends WebProvider {
       await capture.start();
       await this.inspectRestriction();
       const finalInput = await composerState(this.page);
-      if (!finalInput.enabled || finalInput.text.trim() !== task.text.trim())
+      if (
+        !finalInput.enabled ||
+        normalized(finalInput.text) !== normalized(task.text)
+      )
         await prepareQianwenMessage(this.page, task.text, {
           ...readiness,
           remoteId: task.remoteConversationId,
@@ -274,15 +317,30 @@ export class Qianwen extends WebProvider {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
         return;
       }
-      // Image upload and restored drafts can change the selected mode.
+      // The fast path for a warm, text-only conversation must not skip
+      // stabilization after upload. The site can restore an old draft or
+      // change the active mode after the preview first appears.
       await this.confirmLogin();
-      await this.setThinking(thinking, cancelled);
-      await waitForQianwenImages(this.page, task.attachments?.length || 0, {
-        cancelled: () => this.cancelled,
-        sources,
-        stableMs: 0,
-        timeout: 3000,
-      });
+      const mode = await this.setThinking(thinking, cancelled);
+      const verifyComposer = () =>
+        waitForQianwenImages(this.page, task.attachments?.length || 0, {
+          cancelled,
+          sources,
+          timeout: 3000,
+          composerReady: sources.length
+            ? async () => {
+                await this.checkVerification();
+                const current = await composerState(this.page);
+                return (
+                  current.ready &&
+                  current.enabled &&
+                  normalized(current.text) === normalized(task.text) &&
+                  (await readThinking(mode))?.on === thinking
+                );
+              }
+            : undefined,
+        });
+      await verifyComposer();
       await ensureFresh(this.page, task);
       notify({ kind: "prepared" });
       progress.phase("submitting");
@@ -296,12 +354,16 @@ export class Qianwen extends WebProvider {
           ? `/chat/${encodeURIComponent(task.remoteConversationId)}`
           : undefined,
         cancelled,
-        onBlocked: () => clearPromotions(this.page, cancelled),
+        onBlocked: async () => {
+          await clearPromotions(this.page, cancelled);
+          if (sources.length) await verifyComposer();
+        },
       });
       clicked = true;
       const started = Date.now(),
         deadline = started + 300000;
       let lastRead = 0,
+        lastVerificationCheck = 0,
         stableKey = "",
         stableSince = 0,
         reasoningUntil = 0,
@@ -316,6 +378,16 @@ export class Qianwen extends WebProvider {
           !capture.error &&
           capture.stream.finished &&
           !!capture.stream.content;
+        // The initial POST can finish with an empty 200 while the site still
+        // displays "Stop answering". The dialog may mount after that response.
+        if (
+          !streamReady &&
+          (!capture.stream.content || capture.done) &&
+          Date.now() - lastVerificationCheck >= 250
+        ) {
+          lastVerificationCheck = Date.now();
+          await this.checkVerification();
+        }
         if (streamReady) {
           const reasoning =
             capture.stream.reasoning ||
@@ -400,7 +472,9 @@ export class Qianwen extends WebProvider {
           console.error(`[qianwen/receive] ${capture.error.message}`);
         snapshot(pageAnswer?.content ? pageAnswer : capture.stream);
         throw new Error(
-          "回复接收未能完成，已保留部分内容。官网可能已经生成，请查看官网，未自动重发。",
+          publishedValue.content || publishedValue.reasoning
+            ? "回复接收未能完成，已保留部分内容。官网可能已经生成，请查看官网，未自动重发。"
+            : "未收到千问回复，请核对官网记录。消息未自动重发。",
         );
       }
       if (
@@ -421,6 +495,22 @@ export class Qianwen extends WebProvider {
     } catch (error) {
       if (this.cancelled && !submitted && !clicked) {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
+        return;
+      }
+      // A frame can also appear in the middle of an upload or input action,
+      // before the response loop gets its first opportunity to observe it.
+      if (!this.blocked && !this.cancelled)
+        await this.checkVerification().catch(() => {});
+      if (this.blocked === verificationReason) {
+        const pending = submitted || clicked;
+        notify({
+          kind: "error",
+          status: pending ? "uncertain" : "not_sent",
+          detail: pending
+            ? "千问要求安全验证，暂时无法确认消息是否送达。未自动重发。"
+            : "千问要求安全验证，消息未发送。草稿已保留。",
+          pageIssue: await this.pageIssue(Error(verificationReason)),
+        });
         return;
       }
       if (!submitted && !clicked) {

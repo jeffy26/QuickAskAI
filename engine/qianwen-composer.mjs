@@ -6,10 +6,10 @@ export async function composerState(page) {
     .locator('button[aria-label="发送消息"]')
     .evaluateAll(composerDOM, { input: selector, snapshot: true });
 }
-const normalized = (text) =>
+export const normalized = (text) =>
   text
     .replace(/\r\n/g, "\n")
-    .replace(/\ufeff/g, "")
+    .replace(/[\u200b\ufeff]/g, "")
     .trim();
 export async function prepareQianwenMessage(
   page,

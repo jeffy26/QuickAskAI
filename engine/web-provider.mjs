@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
-import { launchManagedBrowser, setBrowserVisibility } from "./browser.mjs";
+import {
+  hiddenPagePreview,
+  launchManagedBrowser,
+  setBrowserVisibility,
+} from "./browser.mjs";
 import { resolveBrowser } from "./browser-discovery.mjs";
 import {
   checkEditor,
@@ -28,9 +32,9 @@ export function connectionFailure(error) {
     return "page_error";
   return "offline";
 }
-// Only retry read-only login observations invalidated by document navigation.
+// Only retry read-only observations invalidated by document navigation.
 // Closed windows, service restrictions and other protocol errors remain fatal.
-export function isLoginNavigationError(error) {
+export function isNavigationContextError(error) {
   return /Execution context was destroyed|Cannot find context with (?:specified id|id \d+)/i.test(
     error?.message || "",
   );
@@ -42,7 +46,7 @@ export function restrictionFromText(text = "") {
   return match?.[0] || null;
 }
 export class WebProvider {
-  constructor(dir, emit, { name, origin, profile, input }) {
+  constructor(dir, emit, { name, origin, profile, input, keepWindow = false }) {
     Object.assign(this, {
       dir,
       emit,
@@ -50,6 +54,7 @@ export class WebProvider {
       origin,
       profile,
       input,
+      keepWindow,
     });
     this.settings = {};
     this.context = null;
@@ -143,7 +148,9 @@ export class WebProvider {
       browser.name && browser.name !== legacyBrowser
         ? this.profile + "-" + browser.name.toLowerCase()
         : this.profile;
-    return launchManagedBrowser(profile, browser.path, visible, initialUrl);
+    return launchManagedBrowser(profile, browser.path, visible, initialUrl, {
+      keepWindow: this.keepWindow,
+    });
   }
   pageState(page = this.page) {
     let state = this.pageStates.get(page);
@@ -216,7 +223,11 @@ export class WebProvider {
         recovered ||
         this.context.managedVisible !== visible)
     ) {
-      const applied = await setBrowserVisibility(this.context, visible);
+      const applied = await setBrowserVisibility(
+        this.context,
+        visible,
+        this.page,
+      );
       if (requireHidden && !applied)
         throw Error("无法隐藏专属浏览器，已停止交接，未发送摘要。");
       if (visible && !applied)
@@ -258,7 +269,24 @@ export class WebProvider {
       )
       .filter({ visible: true });
   }
+  // The initial HTML can show a guest CTA until the site's own session
+  // restore finishes. Never reload, click, or discard a profile to test it.
+  async loginPromptPersists(prompt = this.loginPrompt()) {
+    if (!(await prompt.count())) return false;
+    const deadline = Date.now() + 2000;
+    do {
+      await delay(150);
+      if (!(await prompt.count())) break;
+    } while (Date.now() < deadline);
+    // A challenge may have appeared on top of a guest CTA during hydration.
+    await this.inspectRestriction();
+    const persistent = (await prompt.count()) > 0;
+    if (!persistent)
+      console.warn(`[session] ${this.name} transient login prompt cleared`);
+    return persistent;
+  }
   requireLogin() {
+    console.error(`[session] ${this.name} login required`);
     throw Object.assign(Error(`${this.name}尚未登录，请在右下角登录。`), {
       code: "LOGIN_REQUIRED",
     });
@@ -289,7 +317,8 @@ export class WebProvider {
         code: "NETWORK_UNAVAILABLE",
       });
     if (await this.loggedIn()) return;
-    if (await this.loginPrompt().count()) this.requireLogin();
+    if (await this.loginPromptPersists()) this.requireLogin();
+    if (await this.loggedIn()) return;
     throw Error("网页尚未就绪，无法确认登录状态，未发送消息。");
   }
   async waitForComposer() {
@@ -301,7 +330,7 @@ export class WebProvider {
     const login = this.loginPrompt();
     await editor.or(dialog).or(login).first().waitFor({ timeout: 20000 });
     await this.inspectRestriction();
-    if (await login.count()) this.requireLogin();
+    if (await this.loginPromptPersists(login)) this.requireLogin();
     await clearPromotions(this.page);
     await editor.waitFor({ timeout: 20000 });
   }
@@ -314,8 +343,8 @@ export class WebProvider {
   async writeInput(task, write) {
     await write();
   }
-  // Only attach a viewport snapshot to an unsent readiness failure. It is
-  // transient UI state, never a chat attachment or a file on disk.
+  // Readiness failures and verification prompts can include a viewport
+  // snapshot. It is transient UI state, never an attachment or a file on disk.
   async pageIssue(error) {
     const page = this.page;
     const status = connectionFailure(error);
@@ -329,6 +358,13 @@ export class WebProvider {
     )
       return undefined;
     this.needsAttention = true;
+    if (this.keepWindow && this.context?.setVisible && !this.visible) {
+      const url = page.url();
+      const image = await hiddenPagePreview(page).catch(() => null);
+      if (page.isClosed() || page.url() !== url) return {};
+      if (image && Buffer.byteLength(image, "base64") <= 1024 * 1024)
+        return { image };
+    }
     // Windows may suspend the first frame while hidden. Retry capture only,
     // at native scale, without reloading or replaying any page interaction.
     for (const scale of ["css", "device"]) {
@@ -350,13 +386,18 @@ export class WebProvider {
     }
     return {};
   }
-  async showPage() {
+  async showPage(preferredUrl) {
     // login() hides the window as soon as authentication is confirmed.
     // Leave the current tab available until the user checks or sends again.
     const current = this.page?.url();
-    const target = this.isProviderPage(current) ? current : this.origin;
+    const requested = this.isProviderPage(preferredUrl) ? preferredUrl : null;
+    const target =
+      requested || (this.isProviderPage(current) ? current : this.origin);
     await this.open(true, target);
-    if (!this.isProviderPage(this.page.url()))
+    if (
+      !this.isProviderPage(this.page.url()) ||
+      (requested && this.page.url() !== requested)
+    )
       await this.page.goto(target, { waitUntil: "domcontentloaded" });
     this.needsAttention = true;
     await this.page.bringToFront();
@@ -398,7 +439,7 @@ export class WebProvider {
       } catch (error) {
         // Login can redirect while the initial dialog is being observed.
         // Do not replay clicks; continue observing the new document instead.
-        if (!isLoginNavigationError(error)) throw error;
+        if (!isNavigationContextError(error)) throw error;
       }
       const deadline = Date.now() + 300000;
       while (Date.now() < deadline) {
@@ -432,7 +473,7 @@ export class WebProvider {
         } catch (error) {
           if (!this.page || this.page.isClosed())
             throw new Error("登录窗口已关闭。");
-          if (!isLoginNavigationError(error)) throw error;
+          if (!isNavigationContextError(error)) throw error;
           await delay(200);
           continue;
         }
@@ -494,7 +535,7 @@ export class WebProvider {
       });
     // After expiry a long-lived tab may still show an obsolete avatar.
     // Keep a user's manual recovery tab intact while they work.
-    else if (this.blocked || (refresh && !manual))
+    else if (!manual && (this.blocked || refresh))
       await this.page.reload({ waitUntil: "domcontentloaded" });
     await this.waitForComposer();
     await this.confirmLogin();

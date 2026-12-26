@@ -75,6 +75,8 @@ jobs:
           npm run test:setup
           npm run test:ui
           node scripts/test-login-navigation.mjs
+          node scripts/test-provider-session.mjs --managed --window-cycle
+          node scripts/test-qianwen-images.mjs --managed --window-cycle
           node scripts/test-stream-transport.mjs
           node scripts/test-message-interactions.mjs
           npm run test:regressions

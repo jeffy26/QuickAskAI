@@ -5,6 +5,21 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DoubaoStream, isDoubaoChatResponse } from "./doubao-protocol.mjs";
 import { exportChat } from "./export.mjs";
+import { Doubao } from "./doubao.mjs";
+
+test("temporary Doubao routes and stream acknowledgements never become history IDs", async () => {
+  const provider = new Doubao("fixture", () => {});
+  const temporary = "local_1234567890123456";
+  provider.page = { url: () => "https://www.doubao.com/chat/" + temporary };
+  assert.equal(provider.remoteId(), null);
+  await assert.rejects(provider.ready(temporary), /未发送消息/);
+  const stream = new DoubaoStream(() => {});
+  stream.patch({ ack_client_meta: { conversation_id: temporary } });
+  assert.equal(stream.remoteId, null);
+  stream.patch({ ack_client_meta: { conversation_id: "456" } });
+  stream.patch({ conversation_id: temporary });
+  assert.equal(stream.remoteId, "456");
+});
 
 const frame = (event, value, id) =>
   `${id ? `id:${id}\n` : ""}event:${event}\ndata:${JSON.stringify(value)}\n\n`;

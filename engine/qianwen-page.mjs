@@ -1,5 +1,19 @@
 import { qianwenAnswer } from "../src/qianwenContent.ts";
 
+// The verification UI is a cross-origin frame outside the chat round. Only
+// observe its presence. Never enter, click, close or reload the challenge.
+export async function hasQianwenVerification(page) {
+  if (!page || page.isClosed()) return false;
+  return (
+    (await page
+      .locator(
+        'iframe#baxia-dialog-content, .baxia-dialog iframe, iframe[src*="/_____tmd_____/punish"]',
+      )
+      .filter({ visible: true })
+      .count()) > 0
+  );
+}
+
 export async function qianwenRoundIds(page) {
   return page
     .locator(".chat-round[data-chat]")

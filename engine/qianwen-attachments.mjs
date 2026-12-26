@@ -100,7 +100,13 @@ export async function clearQianwenAttachments(page, cancelled = () => false) {
 export async function waitForQianwenImages(
   page,
   count,
-  { cancelled = () => false, timeout = 60000, sources, stableMs = 300 } = {},
+  {
+    cancelled = () => false,
+    timeout = 60000,
+    sources,
+    stableMs = 300,
+    composerReady,
+  } = {},
 ) {
   const deadline = Date.now() + timeout;
   let stableSince = 0;
@@ -117,7 +123,8 @@ export async function waitForQianwenImages(
     if (
       state.count === count &&
       state.ready &&
-      (!sources || JSON.stringify(sources) === JSON.stringify(state.sources))
+      (!sources || JSON.stringify(sources) === JSON.stringify(state.sources)) &&
+      (!composerReady || (await composerReady()))
     ) {
       const key = JSON.stringify(state.sources);
       if (key !== stableKey) {
@@ -130,7 +137,11 @@ export async function waitForQianwenImages(
     } else stableSince = 0;
     await delay(100);
   }
-  throw new Error("千问图片尚未上传完成或附件已变化，未发送消息。内容已保留。");
+  throw new Error(
+    composerReady
+      ? "千问图片、输入框或模式尚未就绪，未发送消息。内容已保留。"
+      : "千问图片尚未上传完成或附件已变化，未发送消息。内容已保留。",
+  );
 }
 
 export async function uploadQianwenImages(

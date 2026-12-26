@@ -9,6 +9,10 @@ const object = (value) => {
   }
   return value && typeof value === "object" ? value : {};
 };
+// New chats can briefly live at /chat/local_... before the site assigns
+// the server ID. The placeholder cannot identify a resumable conversation.
+export const isTemporaryDoubaoId = (id) => /^local_/i.test(id);
+
 export function isDoubaoChatResponse(value) {
   try {
     const url = new URL(value);
@@ -210,7 +214,8 @@ export class DoubaoStream extends CompletionStream {
     if (
       id &&
       (typeof id === "string" || Number.isSafeInteger(id)) &&
-      String(id) !== "0"
+      String(id) !== "0" &&
+      !isTemporaryDoubaoId(id)
     )
       this.remoteId = String(id);
     if (

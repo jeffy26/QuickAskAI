@@ -52,7 +52,7 @@ async function command(method, params = {}) {
     case "login":
     case "showPage":
     case "check":
-      return runner.control(params.provider, method);
+      return runner.control(params.provider, method, params.remoteConversationId);
     case "warm":
       return runner.warm(
         params.provider,

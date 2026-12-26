@@ -1,11 +1,11 @@
-// Headless, isolated fixture: every URL is fulfilled locally. No account,
-// desktop window, provider upload or provider message is used.
+// Isolated fixture: every upload and chat URL is fulfilled locally.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join, dirname, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { Qianwen } from "../engine/qianwen.mjs";
+import { TaskRunner } from "../engine/task-runner.mjs";
 import { findBrowsers } from "../engine/browser.mjs";
 import {
   uploadQianwenImages,
@@ -18,11 +18,9 @@ const png = Buffer.from(
   "base64",
 );
 const dir = await mkdtemp(join(tmpdir(), "quickask-images-"));
-const browser = await chromium.launch({
-  executablePath: findBrowsers()[0].path,
-  headless: true,
-});
-const context = await browser.newContext();
+const managed = process.argv.includes("--managed");
+const provider = new Qianwen(dir, () => {});
+let browser, context;
 let failed = false,
   slow = false,
   multiple = true,
@@ -80,6 +78,17 @@ send.onclick=async()=>{
   send.setAttribute('aria-label','停止生成');
   const response=await fetch('https://chat2.qianwen.com/api/v2/chat',{method:'POST',body:JSON.stringify({text,images,session:id,uploading:window.uploading,model})});
   await response.text();
+  if(window.verifyAfterPost){
+    answer.className='answer-common-card answer-receiving-card';
+    setTimeout(()=>{
+      const frame=document.createElement('iframe');
+      frame.id='baxia-dialog-content';
+      frame.style.cssText='position:fixed;inset:10px;background:white;width:420px;height:320px';
+      frame.srcdoc='<p>安全验证</p>';
+      document.body.append(frame);
+    },250);
+    return;
+  }
   answer.textContent='IMAGE ANSWER '+images.length;answer.classList.add('qk-markdown-complete');cards.replaceChildren();render('');send.setAttribute('aria-label','发送消息');update();
   if(model==='思考研究'&&text==='看看这两张图片')setTimeout(()=>{
     const thought=document.createElement('div');thought.className='overflow-hidden thinkingContent-u_jpDq';thought.style.height='0px';thought.innerHTML='<div class="qk-markdown"><p>正在比较两张图片。</p></div>';
@@ -88,6 +97,42 @@ send.onclick=async()=>{
 };
 </script>`;
 try {
+  if (managed) {
+    const name = process.argv.includes("--edge") ? "Edge" : "Chrome";
+    const browserPath = findBrowsers().find(
+      (entry) => entry.name === name,
+    )?.path;
+    assert.ok(browserPath);
+    await provider.configure({ browserPath });
+    await provider.open(false);
+    context = provider.context;
+    assert.equal(context.managedVisible, false);
+    assert.ok(context.setVisible);
+    provider.createContext = async () =>
+      assert.fail("Unexpected browser restart");
+    // Keep the test off the desktop. Native restore is independently exercised
+    // by test-browser-window with an off-screen window.
+    if (!process.argv.includes("--window-cycle")) {
+      const apply = context.setVisible;
+      context.setVisible = async (visible) => {
+        if (!visible) await apply(false);
+      };
+      provider.page.bringToFront = async () => {};
+    }
+  } else {
+    browser = await chromium.launch({
+      executablePath: findBrowsers()[0].path,
+      headless: true,
+    });
+    context = await browser.newContext();
+    provider.context = context;
+    provider.page = await context.newPage();
+    provider.open = async () => {
+      assert.equal(provider.context, context);
+      assert.ok(context.browser().isConnected());
+      provider.page.setDefaultTimeout(3000);
+    };
+  }
   await context.route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -144,18 +189,9 @@ try {
     }
     return route.abort();
   });
-  const page = await context.newPage(),
+  const page = provider.page,
     errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const provider = new Qianwen(dir, () => {});
-  provider.context = context;
-  provider.page = page;
-  provider.visible = false;
-  provider.open = async () => {
-    assert.equal(provider.context, context);
-    assert.ok(context.browser().isConnected());
-    page.setDefaultTimeout(3000);
-  };
   const images = [];
   for (const [i, name] of ["截图一.png", "截图二.png"].entries()) {
     const path = join(dir, `${i}.png`);
@@ -216,6 +252,29 @@ try {
   assert.equal(posts.at(-1).model, "快速");
   assert.doesNotMatch(events.at(-1).detail || "", /思考过程/);
   assert.equal(await page.evaluate(() => window.removed), 1);
+
+  // An already warm session must still check the whole composer after the
+  // final mode selection. Simulate a delayed replacement of the preview.
+  const setThinking = provider.setThinking.bind(provider);
+  const sentBeforeSwap = posts.length;
+  let modeChecks = 0;
+  provider.setThinking = async (...args) => {
+    const mode = await setThinking(...args);
+    if (++modeChecks === 2) {
+      await page.evaluate(() => {
+        const item = document.querySelector("#cards img");
+        setTimeout(() => {
+          item.src = "https://images.invalid/replaced";
+        }, 90);
+      });
+    }
+    return mode;
+  };
+  events = await run("", [images[0]], "B", false);
+  provider.setThinking = setThinking;
+  assert.equal(events.at(-1).status, "not_sent");
+  assert.match(events.at(-1).detail, /图片.*未发送/);
+  assert.equal(posts.length, sentBeforeSwap);
 
   // Image-only historical continuation, single-file chooser and DOM fallback.
   multiple = false;
@@ -308,18 +367,96 @@ try {
   assert.equal(posts.at(-1).images.length, 1);
   assert.ok(posts.at(-1).images[0].includes(encodeURI(images[1].name)));
 
+  // An image appears in the round, but a verification frame replaces the
+  // answer after an empty HTTP 200. Neither the POST nor the upload may repeat.
+  bodyMissing = true;
+  await page.evaluate(() => {
+    window.verifyAfterPost = true;
+  });
+  const beforeVerification = posts.length;
+  const beforeUpload = uploads.length;
+  events = await run("", [images[0]], "A", false);
+  const verification = events.at(-1);
+  assert.equal(verification.status, "uncertain");
+  assert.match(verification.detail, /安全验证/);
+  assert.doesNotMatch(verification.detail, /已保留部分内容|未发送消息/);
+  assert.ok(verification.pageIssue?.image);
+  assert.equal(events.filter((e) => e.kind === "submitted").length, 1);
+  assert.ok(!events.some((e) => e.kind === "completed"));
+  assert.ok(provider.blocked);
+  const runner = new TaskRunner({ qianwen: provider }, () => {});
+  const liveFrame = page.locator("#baxia-dialog-content");
+  await liveFrame.evaluate((frame) => {
+    frame.dataset.fixture = "same-document";
+  });
+  await runner.control("qianwen", "showPage", "another-chat");
+  assert.equal(provider.context, context);
+  assert.equal(provider.page, page);
+  if (managed) assert.equal(context.managedVisible, true);
+  assert.equal(await liveFrame.getAttribute("data-fixture"), "same-document");
+  assert.equal(new URL(page.url()).pathname, "/chat/A");
+  await assert.rejects(() => provider.check(), /安全验证/);
+  assert.equal(await page.locator("#baxia-dialog-content").count(), 1);
+  assert.equal(posts.length, beforeVerification + 1);
+  assert.equal(uploads.length, beforeUpload + 1);
+  await page.evaluate(() => {
+    document.querySelector("#baxia-dialog-content").remove();
+    window.verifyAfterPost = false;
+    document
+      .querySelector('[aria-label="停止生成"]')
+      .setAttribute("aria-label", "发送消息");
+  });
+  assert.ok((await provider.check()).connected);
+  assert.equal(provider.blocked, null);
+  if (managed) {
+    assert.equal(context.managedVisible, false);
+    assert.equal(provider.page, page);
+    assert.equal(await page.evaluate(() => window.verifyAfterPost), false);
+  }
+  assert.equal(posts.length, beforeVerification + 1);
+  bodyMissing = false;
+
+  // A saved uncertain turn may be opened after the original tab has changed.
+  // Resolve only valid Qianwen chat identifiers, never supplied URLs.
+  await runner.control("qianwen", "showPage", "B");
+  assert.equal(page.url(), "https://www.qianwen.com/chat/B");
+  await runner.control("qianwen", "showPage", "https://other.invalid/");
+  assert.equal(page.url(), "https://www.qianwen.com/chat/B");
+  await runner.control("qianwen", "showPage", "A");
+  assert.equal(page.url(), "https://www.qianwen.com/chat/A");
+
+  // A challenge already present before upload must keep the draft unsent,
+  // even if the next chat is different. Hidden frames must not block sending.
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.id = "baxia-dialog-content";
+    document.body.append(frame);
+  });
+  events = await run("保留草稿", images, "B", false);
+  assert.equal(events.at(-1).status, "not_sent");
+  assert.match(events.at(-1).detail, /安全验证/);
+  assert.ok(events.at(-1).pageIssue?.image);
+  assert.equal(posts.length, beforeVerification + 1);
+  assert.equal(uploads.length, beforeUpload + 1);
+  assert.equal(page.url(), "https://www.qianwen.com/chat/A");
+  await page.locator("#baxia-dialog-content").evaluate((frame) => {
+    frame.hidden = true;
+  });
+  assert.ok((await provider.check()).connected);
+  assert.equal(provider.blocked, null);
+
   // Timeout/cancellation never clicks send, even when the website enables it early.
   slow = true;
   await assert.rejects(
     () => uploadQianwenImages(page, [images[0]], { timeout: 200 }),
     /未发送/,
   );
-  assert.equal(posts.length, before + 1);
+  assert.equal(posts.length, beforeVerification + 1);
   await assert.rejects(
     () => uploadQianwenImages(page, [images[0]], { cancelled: () => true }),
     /已取消/,
   );
-  assert.equal(posts.length, before + 1);
+  assert.equal(posts.length, beforeVerification + 1);
   await page.waitForTimeout(3200);
   assert.equal((await qianwenAttachmentState(page, true)).count, 1);
   const cancelled = [];
@@ -338,13 +475,14 @@ try {
   await pending;
   assert.equal(cancelled.at(-1).kind, "interrupted");
   assert.match(cancelled.at(-1).detail, /未发送/);
-  assert.equal(posts.length, before + 1);
+  assert.equal(posts.length, beforeVerification + 1);
   assert.deepEqual(errors, []);
   console.log(
-    "QIANWEN_IMAGES_OK: multi-image/text, image-only, single/multiple chooser, history continuation, completed-upload gating, DOM fallback isolation, stale draft cleanup, failed upload/retry/cancel/timeout, exactly one POST per send. All network fulfilled locally; no desktop window or provider request.",
+    "QIANWEN_IMAGES_OK: multi-image/text, image-only, single/multiple chooser, history continuation, completed-upload gating, DOM fallback isolation, stale draft cleanup, failed upload/retry/cancel/timeout, pre/post-submit verification, scoped review and exactly one POST per send. All network fulfilled locally; no desktop window or provider request.",
   );
 } finally {
-  await browser.close();
+  if (managed) await provider.close();
+  else await browser?.close();
   assert.equal(dirname(resolve(dir)), resolve(tmpdir()));
   await rm(dir, {
     recursive: true,
