@@ -834,6 +834,12 @@ footer {
 .page-recovery p {
   margin: 0 0 8px;
 }
+.delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.delivery-actions .footer-login,
 .page-recovery .footer-login {
   display: inline-flex;
   align-items: center;

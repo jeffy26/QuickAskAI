@@ -1407,6 +1407,62 @@
     "fr": "Génération arrêtée",
     "es": "Generación detenida"
   },
+  "网页跳转后未能确认回复。请查看官网对话记录，应用没有重复发送。": {
+    "en": "The page changed before the reply could be confirmed. Check your chat history on the website. The app did not resend the message.",
+    "ja": "ページの移動後に返信を確認できませんでした。公式サイトの会話履歴をご確認ください。再送信はしていません。",
+    "ko": "페이지 이동 후 답변을 확인하지 못했습니다. 웹사이트의 대화 기록을 확인해 주세요. 메시지를 다시 보내지 않았습니다.",
+    "ru": "После перехода на другую страницу не удалось подтвердить ответ. Проверьте историю чата на сайте. Приложение не отправляло сообщение повторно.",
+    "fr": "La page a changé avant la confirmation de la réponse. Consultez l’historique du site. L’application n’a pas renvoyé le message.",
+    "es": "La página cambió antes de confirmar la respuesta. Consulta el historial del sitio. La aplicación no volvió a enviar el mensaje."
+  },
+  "打开{provider}网页核对": {
+    "en": "Check on {provider}",
+    "ja": "{provider} のサイトで確認",
+    "ko": "{provider} 웹사이트에서 확인",
+    "ru": "Проверить на сайте {provider}",
+    "fr": "Vérifier sur {provider}",
+    "es": "Comprobar en {provider}"
+  },
+  "放回输入框": {
+    "en": "Restore to draft",
+    "ja": "入力欄に戻す",
+    "ko": "입력란에 복원",
+    "ru": "Вернуть в черновик",
+    "fr": "Remettre dans le brouillon",
+    "es": "Restaurar borrador"
+  },
+  "千问要求安全验证，暂时无法确认消息是否送达。未自动重发。": {
+    "en": "Qwen requires verification. Delivery is unconfirmed. The message was not resent.",
+    "ja": "Qwen で認証が必要です。送信状況は未確認です。再送していません。",
+    "ko": "Qwen에서 인증을 요청했습니다. 전송 여부를 확인하지 못했으며 재전송하지 않았습니다.",
+    "ru": "Qwen требует проверки. Доставка не подтверждена. Сообщение не отправлялось повторно.",
+    "fr": "Qwen demande une vérification. Envoi non confirmé. Le message n’a pas été renvoyé.",
+    "es": "Qwen requiere verificación. No se pudo confirmar la entrega. El mensaje no se ha reenviado."
+  },
+  "千问要求安全验证，消息未发送。草稿已保留。": {
+    "en": "Qwen requires verification. Your message was not sent. The draft was saved.",
+    "ja": "Qwen で認証が必要です。未送信のメッセージを下書きに保存しました。",
+    "ko": "Qwen에서 인증을 요청했습니다. 전송되지 않은 메시지는 초안에 저장되었습니다.",
+    "ru": "Qwen требует проверки. Сообщение не отправлено. Черновик сохранён.",
+    "fr": "Qwen demande une vérification. Message non envoyé. Brouillon enregistré.",
+    "es": "Qwen requiere verificación. Mensaje sin enviar. Se guardó el borrador."
+  },
+  "未收到千问回复，请核对官网记录。消息未自动重发。": {
+    "en": "No reply received from Qwen. Check your history on the website. The message was not resent.",
+    "ja": "Qwen からの返信がありません。公式サイトで履歴をご確認ください。再送はしていません。",
+    "ko": "Qwen의 답변을 받지 못했습니다. 웹사이트에서 대화 기록을 확인하세요. 재전송하지 않았습니다.",
+    "ru": "Ответ от Qwen не получен. Проверьте историю на сайте. Сообщение не отправлялось повторно.",
+    "fr": "Aucune réponse de Qwen. Vérifiez votre historique sur le site. Le message n’a pas été renvoyé.",
+    "es": "No se recibió respuesta de Qwen. Consulta el historial en la web. El mensaje no se ha reenviado."
+  },
+  "请在官网处理验证并核对记录，再回来重新检查。检查不会重发消息。": {
+    "en": "Complete verification if prompted and review the chat on the website. Then check again here. Checking does not resend anything.",
+    "ja": "公式サイトで認証と履歴の確認を行い、ここで再チェックしてください。再送はされません。",
+    "ko": "웹사이트에서 인증을 완료하고 대화 기록을 확인한 후 여기에서 다시 확인하세요. 메시지는 재전송되지 않습니다.",
+    "ru": "Пройдите проверку и сверьте историю на сайте, затем проверьте подключение здесь. Сообщение не будет отправлено повторно.",
+    "fr": "Validez la vérification et consultez l’historique sur le site, puis revérifiez ici. Aucun message ne sera renvoyé.",
+    "es": "Completa la verificación y revisa el historial en la web. Vuelve a comprobar aquí. No se reenviará el mensaje."
+  },
   "请到官网核对发送状态。": {
     "en": "Check delivery on the provider’s website.",
     "ja": "サイトで送信状況をご確認ください。",

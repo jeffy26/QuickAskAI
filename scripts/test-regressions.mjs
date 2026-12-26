@@ -1101,11 +1101,87 @@ try {
   });
   await page.locator(".message-role").filter({ hasText: "千问" }).waitFor();
   await page.evaluate(() =>
-    window.fixture.event({ ...window.fixture.task(), kind: "completed" }),
+    window.fixture.event({
+      ...window.fixture.task(),
+      kind: "completed",
+      remoteConversationId: "qwen-image-chat",
+    }),
   );
   await page
     .getByLabel("停止生成", { exact: true })
     .waitFor({ state: "hidden" });
+  // A verification frame only appears AFTER an image-only follow-up. An
+  // uncertain message must not be resent by opening the site or checking it.
+  await page.getByLabel("添加图片", { exact: true }).setInputFiles(image);
+  await page.locator(".attachment-strip img").waitFor();
+  await page.getByLabel("发送消息", { exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      window.fixture.task()?.remoteConversationId === "qwen-image-chat" &&
+      window.fixture.task()?.text === "",
+  );
+  const imageTask = await page.evaluate(async () => {
+    const t = window.fixture.task();
+    await window.fixture.event({ ...t, kind: "submitted" });
+    await window.fixture.event({
+      kind: "connection",
+      provider: "qianwen",
+      status: "restricted",
+    });
+    await window.fixture.event({
+      ...t,
+      kind: "error",
+      status: "uncertain",
+      detail: "千问要求安全验证，暂时无法确认消息是否送达。未自动重发。",
+      pageIssue: {
+        image: document
+          .createElement("canvas")
+          .toDataURL("image/jpeg")
+          .split(",")[1],
+      },
+    });
+    return t;
+  });
+  await page.locator(".page-thumbnail").waitFor();
+  assert.equal(await page.locator(".attachment-strip img").count(), 0);
+  const restore = page.getByRole("button", { name: "放回输入框" });
+  assert.equal(await restore.count(), 0);
+  const qwenInput = page.getByLabel("提问输入框");
+  await qwenInput.fill("验证中保留输入");
+  assert.ok(await page.getByLabel("发送消息", { exact: true }).isDisabled());
+  await qwenInput.press("Enter");
+  assert.equal(await qwenInput.inputValue(), "验证中保留输入");
+  await qwenInput.fill("");
+  await page.getByRole("button", { name: "打开千问网页核对" }).click();
+  await page.waitForFunction(() =>
+    window.fixture.calls.some(
+      (c) =>
+        c.args.method === "showPage" &&
+        c.args.params.remoteConversationId === "qwen-image-chat",
+    ),
+  );
+  await page
+    .locator(".page-recovery")
+    .getByRole("button", { name: "重新检查" })
+    .click();
+  await restore.waitFor();
+  await qwenInput.fill("保留新草稿");
+  await restore.waitFor({ state: "hidden" });
+  await qwenInput.fill("");
+  await restore.click();
+  await page.locator(".attachment-strip img").waitFor();
+  assert.equal(await page.locator(".attachment-strip img").count(), 1);
+  assert.equal(await qwenInput.inputValue(), "");
+  assert.equal(
+    await page.evaluate(() => window.fixture.task().requestId),
+    imageTask.requestId,
+  );
+  assert.ok(
+    await page.evaluate(
+      () => !JSON.stringify(window.fixture.calls.filter(c => c.cmd === "save_conversation")).includes("pageIssue"),
+    ),
+  );
+  await page.getByTitle("移除图片").click();
   await page.getByRole("button", { name: "最近对话", exact: true }).click();
   await page.getByRole("option").filter({ hasText: "流式滚动测试" }).click();
   await page.getByRole("button", { name: "DeepSeek", exact: true }).waitFor();
@@ -1366,6 +1442,48 @@ try {
     await page.getByLabel("提问输入框").inputValue(),
     "豆包继续对话",
   );
+  const previousRequest = await page.evaluate(
+    () => window.fixture.task().requestId,
+  );
+  await prompt.fill("你好");
+  await prompt.press("Enter");
+  await page.waitForFunction(
+    (previous) => window.fixture.task()?.requestId !== previous,
+    previousRequest,
+  );
+  await page.evaluate(async () => {
+    const task = window.fixture.task();
+    await window.fixture.event({ ...task, kind: "submitted" });
+    await window.fixture.event({
+      ...task,
+      kind: "error",
+      status: "uncertain",
+      detail:
+        "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+    });
+  });
+  await page
+    .getByText("网页跳转后未能确认回复。请查看官网对话记录，应用没有重复发送。")
+    .waitFor();
+  assert.equal(
+    await page.getByText(/Execution context was destroyed/).count(),
+    0,
+  );
+  const countCalls = (method) =>
+    page.evaluate(
+      (method) =>
+        window.fixture.calls.filter(
+          (c) =>
+            c.args.method === method && c.args.params.provider === "doubao",
+        ).length,
+      method,
+    );
+  const sendsBeforeCheck = await countCalls("send");
+  const opensBeforeCheck = await countCalls("showPage");
+  await page.getByRole("button", { name: "打开豆包网页核对" }).click();
+  assert.equal(await countCalls("showPage"), opensBeforeCheck + 1);
+  assert.equal(await countCalls("send"), sendsBeforeCheck);
+  assert.equal(await prompt.inputValue(), "");
   await page.reload();
   await page.getByRole("button", { name: "豆包", exact: true }).waitFor();
   console.log(

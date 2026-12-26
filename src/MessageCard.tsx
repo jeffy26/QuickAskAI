@@ -25,11 +25,46 @@ type Recovery = {
   image?: string;
   disabled: boolean;
   open: () => void;
-  check: () => void;
+  check?: () => void;
+  restore?: () => void;
 };
-function PageRecovery({ image, disabled, open, check }: Recovery) {
+function PageRecovery({
+  image,
+  disabled,
+  open,
+  check,
+  restore,
+  provider,
+  uncertain,
+}: Recovery & { provider: Provider; uncertain: boolean }) {
   const t = useTranslation();
   const preview = useRef<HTMLDialogElement>(null);
+  const openButton = (
+    <button className="footer-login" disabled={disabled} onClick={open}>
+      <ExternalLink size={12} />
+      {uncertain
+        ? t("打开{provider}网页核对").replace(
+            "{provider}",
+            t(providerNames[provider]),
+          )
+        : t("打开网页处理")}
+    </button>
+  );
+  if (!check)
+    return (
+      <div className="delivery-actions">
+        {openButton}
+        {restore && (
+          <button
+            className="footer-login"
+            disabled={disabled}
+            onClick={restore}
+          >
+            {t("放回输入框")}
+          </button>
+        )}
+      </div>
+    );
   const src = image && "data:image/jpeg;base64," + image;
   return (
     <div className="page-recovery">
@@ -55,11 +90,14 @@ function PageRecovery({ image, disabled, open, check }: Recovery) {
         </>
       )}
       <div>
-        <p>{t("请在网页中处理弹窗或验证，回来重新检查后再发送。")}</p>
-        <button className="footer-login" disabled={disabled} onClick={open}>
-          <ExternalLink size={12} />
-          {t("打开网页处理")}
-        </button>
+        <p>
+          {uncertain
+            ? t(
+                "请在官网处理验证并核对记录，再回来重新检查。检查不会重发消息。",
+              )
+            : t("请在网页中处理弹窗或验证，回来重新检查后再发送。")}
+        </p>
+        {openButton}
         <button className="footer-login" disabled={disabled} onClick={check}>
           {t("重新检查")}
         </button>
@@ -260,12 +298,31 @@ const MessageCard = memo(function MessageCard({
           <p
             className={`message-note ${m.status === "uncertain" ? "warning" : ""}`}
           >
-            {/locator\.click: Timeout/.test(m.detail)
-              ? t("官网发送入口未就绪，先前这次发送未能完成。")
-              : localDetail(m.detail, language)}
+            {provider === "qianwen" &&
+            m.status === "uncertain" &&
+            !hasAnswer &&
+            !m.reasoning &&
+            m.detail.startsWith("回复接收未能完成，已保留部分内容")
+              ? t("未收到千问回复，请核对官网记录。消息未自动重发。")
+              : m.status === "uncertain" &&
+                  /Execution context was destroyed|Cannot find context with (?:specified id|id \d+)/i.test(
+                    m.detail,
+                  )
+                ? t(
+                    "网页跳转后未能确认回复。请查看官网对话记录，应用没有重复发送。",
+                  )
+                : /locator\.click: Timeout/.test(m.detail)
+                  ? t("官网发送入口未就绪，先前这次发送未能完成。")
+                  : localDetail(m.detail, language)}
           </p>
         )}
-        {recovery && <PageRecovery {...recovery} />}
+        {recovery && (
+          <PageRecovery
+            {...recovery}
+            provider={provider}
+            uncertain={m.status === "uncertain"}
+          />
+        )}
       </div>
       <div className="message-footer">
         {m.role === "user" && m.delivery && m.delivery !== "sent" && (

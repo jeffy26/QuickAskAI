@@ -131,6 +131,7 @@ export default function App() {
   );
   const connection = connections[provider];
   const loginRequired = connection === "needs_login";
+  const qianwenPaused = provider === "qianwen" && connection === "restricted";
   const [loginToSend, setLoginToSend] = useState<Provider | null>(null);
   const setConnection = (status: string, target: Provider = provider) =>
     setConnections((s) => ({ ...s, [target]: status }));
@@ -180,6 +181,27 @@ export default function App() {
   const scrollIndex = useRef(0);
   const [wakeCount, setWakeCount] = useState(0);
   const current = selected ? cache[selected] : undefined;
+  const lastReply = current?.messages.at(-1);
+  const verifyDelivery =
+    (provider === "doubao" || provider === "qianwen") &&
+    current?.provider === provider &&
+    lastReply?.status === "uncertain";
+  const lastQuestion = current?.messages.at(-2);
+  const restoreImage =
+    verifyDelivery &&
+    provider === "qianwen" &&
+    lastQuestion?.role === "user" &&
+    lastQuestion.requestId === lastReply?.requestId &&
+    lastQuestion.attachments?.length &&
+    connection !== "restricted" &&
+    !text &&
+    !attachments.length
+      ? () => {
+          setText(lastQuestion.content);
+          setAttachments(lastQuestion.attachments || []);
+          input.current?.focus({ preventScroll: true });
+        }
+      : undefined;
   const issue =
     issues[provider]?.requestId === current?.messages.at(-1)?.requestId
       ? issues[provider]
@@ -597,7 +619,15 @@ export default function App() {
     setWorking(true);
     setNotice("");
     try {
-      await call("engine_call", { method: "showPage", params: { provider } });
+      await call("engine_call", {
+        method: "showPage",
+        params: {
+          provider,
+          ...(verifyDelivery && provider === "qianwen"
+            ? { remoteConversationId: current?.remoteConversationId }
+            : {}),
+        },
+      });
     } catch (error) {
       showNotice(String(error));
     } finally {
@@ -638,6 +668,7 @@ export default function App() {
     const destination = transfer?.target || provider;
     if (
       (!question.trim() && !images.length) ||
+      (destination === "qianwen" && connections.qianwen === "restricted") ||
       busy(current?.status) ||
       working ||
       sending.current
@@ -925,12 +956,13 @@ export default function App() {
                     choose(id).catch((e) => showNotice(String(e)))
                   }
                   recovery={
-                    issue
+                    issue || verifyDelivery
                       ? {
-                          image: issue.image,
+                          image: issue?.image,
                           disabled: actionBusy,
                           open: showPage,
-                          check: () => connect(true),
+                          check: issue ? () => connect(true) : undefined,
+                          restore: restoreImage,
                         }
                       : undefined
                   }
@@ -1083,7 +1115,9 @@ export default function App() {
                 }
                 disabled={
                   !currentBusy &&
-                  ((!text.trim() && !attachments.length) || working)
+                  ((!text.trim() && !attachments.length) ||
+                    qianwenPaused ||
+                    working)
                 }
                 onClick={currentBusy ? stop : () => send()}
               >
@@ -1230,34 +1264,37 @@ export default function App() {
                 ? t("请在浏览器登录，成功后自动发送")
                 : t(loginLabels[connection] || loginLabels.unchecked)}
             </span>
-            {["unchecked", "offline", "needs_login", "restricted"].includes(
-              connection,
-            ) && (
-              <button
-                className="footer-login"
-                type="button"
-                aria-label={t("登录") + " " + t(providerNames[provider])}
-                title={
-                  connection === "restricted"
-                    ? t("打开浏览器完成登录或验证")
-                    : undefined
-                }
-                disabled={actionBusy}
-                onClick={() => connect()}
-              >
-                {t("登录")}
-              </button>
-            )}
-            {connection === "page_error" && !issue && (
-              <button
-                className="footer-login"
-                type="button"
-                disabled={actionBusy}
-                onClick={showPage}
-              >
-                {t("打开网页处理")}
-              </button>
-            )}
+            {!qianwenPaused &&
+              ["unchecked", "offline", "needs_login", "restricted"].includes(
+                connection,
+              ) && (
+                <button
+                  className="footer-login"
+                  type="button"
+                  aria-label={t("登录") + " " + t(providerNames[provider])}
+                  title={
+                    connection === "restricted"
+                      ? t("打开浏览器完成登录或验证")
+                      : undefined
+                  }
+                  disabled={actionBusy}
+                  onClick={() => connect()}
+                >
+                  {t("登录")}
+                </button>
+              )}
+            {(connection === "page_error" || qianwenPaused) &&
+              !issue &&
+              !verifyDelivery && (
+                <button
+                  className="footer-login"
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={showPage}
+                >
+                  {t("打开网页处理")}
+                </button>
+              )}
             {!issue &&
               ["restricted", "network_error", "page_error"].includes(
                 connection,
