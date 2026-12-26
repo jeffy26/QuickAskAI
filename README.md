@@ -68,7 +68,7 @@ Open the [latest release](https://github.com/jeffy26/QuickAskAI/releases/latest)
 | Linux x64 | `linux-x86_64.AppImage` |
 
 1. Install Chrome, Edge or a compatible Chromium browser.
-2. Open QuickAskAI, select a provider and click **Sign in** at the bottom right. Complete sign-in on the provider’s website.
+2. Choose a provider and send your question. If you need to sign in, QuickAskAI opens your browser and sends your question and images automatically once you sign in. You can also use **Sign in** at the bottom right.
 3. Press **Enter** to send, **Shift + Enter** for a new line or **Ctrl + N** for a new chat. Customize shortcuts in **Settings → General**.
 
 If the website is blocked by a dialog, use **Open website** to resolve it in the same browser session, then **Check again**. To update the app, open **Settings → Updates → Check for updates**.

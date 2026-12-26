@@ -79,6 +79,22 @@
     "fr": "Le service d’origine résumera le texte dans un fil temporaire. Le résumé sera envoyé automatiquement à l’IA choisie, sans les images. Le site peut conserver le fil temporaire.",
     "es": "Un chat temporal del servicio original resumirá el texto y enviará el resumen a la IA elegida sin las imágenes. El sitio podría conservar el chat temporal."
   },
+  "摘要提示词已达到网页输入上限，未发送消息。": {
+    "en": "The summary instructions alone reach the website’s input limit. Nothing was sent.",
+    "ja": "要約の指示だけで入力上限に達したため、送信しませんでした。",
+    "ko": "요약 지시문만으로 입력 한도에 도달해 전송하지 않았습니다.",
+    "ru": "Инструкции для сводки достигли лимита ввода сайта. Сообщение не отправлено.",
+    "fr": "Les consignes de résumé atteignent la limite de saisie du site. Aucun message envoyé.",
+    "es": "Las instrucciones del resumen alcanzan el límite de entrada del sitio. No se envió nada."
+  },
+  "DeepSeek 未完整接收交接内容，未发送消息。": {
+    "en": "The handoff text was incomplete in DeepSeek. Nothing was sent.",
+    "ja": "DeepSeek に引き継ぎ内容がすべて入力されなかったため、送信しませんでした。",
+    "ko": "DeepSeek에 대화 내용이 모두 입력되지 않아 전송하지 않았습니다.",
+    "ru": "Текст передан в поле DeepSeek не полностью. Сообщение не отправлено.",
+    "fr": "Le texte à transférer est incomplet dans DeepSeek. Aucun message envoyé.",
+    "es": "El texto del traspaso quedó incompleto en DeepSeek. No se envió nada."
+  },
   "未收到完整摘要": {
     "en": "Incomplete summary",
     "ja": "要約が不完全です",
@@ -535,13 +551,29 @@
     "fr": "Envoyer le message",
     "es": "Enviar mensaje"
   },
-  "请先在右下角登录": {
-    "en": "Sign in at the bottom right first",
-    "ja": "右下からログインしてください",
-    "ko": "오른쪽 아래에서 로그인하세요",
-    "ru": "Войдите в правом нижнем углу",
-    "fr": "Connectez-vous en bas à droite",
-    "es": "Inicia sesión abajo a la derecha"
+  "登录成功后自动发送": {
+    "en": "Send automatically after sign-in",
+    "ja": "ログイン後に自動送信",
+    "ko": "로그인 후 자동 전송",
+    "ru": "Отправить автоматически после входа",
+    "fr": "Envoyer automatiquement après connexion",
+    "es": "Enviar automáticamente al iniciar sesión"
+  },
+  "请在浏览器登录，成功后自动发送": {
+    "en": "Finish signing in to send automatically",
+    "ja": "ブラウザでログインすると自動送信されます",
+    "ko": "브라우저에서 로그인하면 자동으로 전송됩니다",
+    "ru": "Войдите в браузере для автоматической отправки",
+    "fr": "Connectez-vous dans le navigateur pour envoyer le message",
+    "es": "Inicia sesión en el navegador para enviar automáticamente"
+  },
+  "对话或草稿已更改，已取消自动发送。": {
+    "en": "The chat or draft changed. Automatic sending was canceled.",
+    "ja": "会話または下書きが変更されたため、自動送信をキャンセルしました。",
+    "ko": "대화 또는 초안이 변경되어 자동 전송을 취소했습니다.",
+    "ru": "Чат или черновик изменён. Автоматическая отправка отменена.",
+    "fr": "La conversation ou le brouillon a changé. Envoi automatique annulé.",
+    "es": "El chat o el borrador cambió. Se canceló el envío automático."
   },
   "最近对话": {
     "en": "Recent chats",
@@ -783,13 +815,13 @@
     "fr": "Activité en arrière-plan",
     "es": "Actividad en segundo plano"
   },
-  "省内存模式空闲 10 分钟后关闭浏览器": {
-    "en": "Memory saver closes the browser after 10 idle minutes.",
-    "ja": "省メモリ時は10分間操作がないとブラウザを閉じます。",
-    "ko": "메모리 절약 모드에서는 10분간 유휴 시 브라우저를 닫습니다.",
-    "ru": "В режиме экономии браузер закрывается через 10 минут простоя.",
-    "fr": "En mode économie, le navigateur se ferme après 10 min d’inactivité.",
-    "es": "El ahorro de memoria cierra el navegador tras 10 min de inactividad."
+  "省内存模式空闲 4 小时后关闭浏览器": {
+    "en": "Memory saver closes the browser after 4 hours of inactivity.",
+    "ja": "省メモリ時は4時間操作がないとブラウザを閉じます。",
+    "ko": "메모리 절약 모드에서는 4시간 동안 사용하지 않으면 브라우저를 닫습니다.",
+    "ru": "В режиме экономии памяти браузер закрывается через 4 часа простоя.",
+    "fr": "En mode économie de mémoire, le navigateur se ferme après 4 h d’inactivité.",
+    "es": "El ahorro de memoria cierra el navegador tras 4 horas de inactividad."
   },
   "省内存": {
     "en": "Memory saver",

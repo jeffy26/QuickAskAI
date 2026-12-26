@@ -56,7 +56,8 @@ try {
   );
   assert.equal(
     await message("a2").locator(".reasoning").getAttribute("open"),
-    "",
+    null,
+    "An existing answer starts with reasoning collapsed",
   );
   const user = await message("u2").boundingBox(),
     assistant = await message("a2").boundingBox();
@@ -173,7 +174,8 @@ try {
   );
   assert.equal(
     await message("a2").locator(".reasoning").getAttribute("open"),
-    null,
+    "",
+    "Updating an answer keeps manually reopened reasoning visible",
   );
   await message("a2").locator(".message-copy").hover();
   await page.screenshot({ path: ".artifacts/citation-badges-0.1.24.png" });

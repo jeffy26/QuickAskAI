@@ -80,11 +80,50 @@ try {
     });
     await assert.rejects(runner.control(id, "check"), /尚未登录/);
     assert.equal(events.at(-1).status, "needs_login");
+    // The footer can still say signed in if the website session expired
+    // during its cache lifetime. Simulate the user completing the login
+    // in the visible tab. No provider, account or real window is involved.
+    const visibility = [];
+    let signedOut = true;
+    context.setVisible = async (visible) => visibility.push(visible);
+    context.managedVisible = false;
+    await context.route("**/*", (route) => {
+      if (route.request().method() !== "GET") posts++;
+      return route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body:
+          "<style>[contenteditable]{height:45px}</style>" +
+          editor +
+          '<div class="chat-round" data-chat="old" data-testid="message_text_content">Old chat</div>' +
+          (signedOut
+            ? '<button data-testid="to_login_button">登录</button><input type="password">'
+            : ""),
+      });
+    });
+    const showLogin = provider.showLogin.bind(provider);
+    provider.showLogin = async () => {
+      await showLogin();
+      assert.deepEqual(visibility, [true]);
+      assert.equal(posts, 0);
+      signedOut = false;
+      await page.evaluate(() => {
+        document.querySelector('input[type="password"]').remove();
+        document.querySelector('[data-testid="to_login_button"]').remove();
+      });
+    };
+    await provider.readyForSend({
+      loginIfNeeded: true,
+      remoteConversationId: "original",
+    });
+    assert.deepEqual(visibility, [true, false]);
+    assert.ok(page.url().endsWith("/original"));
+    assert.equal(events.filter((e) => e.status === "login").length, 1);
+    assert.equal(events.at(-1).status, "ready");
     assert.equal(posts, 0);
     await runner.close();
     console.log(
       id,
-      "passed refresh, promotion, consent, screenshot, recovery, offline and logged-out checks",
+      "passed refresh, promotion, consent, screenshot, recovery, offline, signed-out checks and sign-in on send",
     );
   }
 } finally {

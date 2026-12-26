@@ -19,7 +19,6 @@ import {
 } from "./types";
 import {
   intents,
-  splitTranscript,
   summaryPrompt,
   transcript,
   redact,
@@ -96,7 +95,10 @@ export function HandoffDialog({
     let provider = target;
     try {
       const rpc = (method: string, params: Record<string, unknown>) =>
-        call<{ summary?: string }>("engine_call", { method, params });
+        call<{ summary?: string; consumed?: number }>("engine_call", {
+          method,
+          params,
+        });
       setStage("checking");
       if (connections[target] === "needs_login") {
         setStage("login");
@@ -118,25 +120,36 @@ export function HandoffDialog({
           await rpc("login", { provider });
         }
         if (cancelled.current) return;
-        const parts = splitTranscript(transcript(source));
-        if (!parts.length) throw Error(t("没有可交接的内容"));
+        const text = transcript(source);
+        if (!text) throw Error(t("没有可交接的内容"));
+        let offset = 0;
         let previous = "";
         const off = await listen<EngineEvent>("engine-event", ({ payload }) => {
           if (
             payload.kind === "handoff" &&
             payload.requestId === request.current &&
             !cancelled.current
-          )
-            setPreview(payload);
+          ) {
+            if (payload.consumed) {
+              // Future part sizes depend on the summary still being written.
+              // Show the actual range of the transcript instead of guessing a count.
+              const end = offset + payload.consumed;
+              const percent = (n: number) =>
+                Math.floor((100 * n) / text.length);
+              setFraction(
+                offset === 0 && end === text.length
+                  ? ""
+                  : ` · ${percent(offset)}–${percent(end)}%`,
+              );
+            } else setPreview(payload);
+          }
         });
         try {
-          for (let i = 0; i < parts.length; i++) {
+          while (offset < text.length) {
             if (cancelled.current) return;
             request.current = crypto.randomUUID();
             setStage("summary");
-            setFraction(
-              parts.length > 1 ? " " + (i + 1) + " / " + parts.length : "",
-            );
+            setFraction("");
             pinned.current = true;
             setPreview({ kind: "handoff" });
             const result = await rpc("summarize", {
@@ -144,12 +157,21 @@ export function HandoffDialog({
               conversationId: source.id,
               requestId: request.current,
               thinking,
-              text: summaryPrompt(parts[i], previous),
+              text: summaryPrompt(previous),
+              transcript: text.slice(offset),
             });
             request.current = "";
             if (cancelled.current) return;
             previous = redact(result.summary?.trim() || "");
-            if (!previous) throw Error(t("未收到完整摘要"));
+            const consumed = result.consumed ?? 0;
+            if (
+              !previous ||
+              !Number.isSafeInteger(consumed) ||
+              consumed <= 0 ||
+              consumed > text.length - offset
+            )
+              throw Error(t("未收到完整摘要"));
+            offset += consumed;
           }
         } finally {
           off();
@@ -299,7 +321,12 @@ export function HandoffDialog({
               }}
             >
               {(preview.reasoning || preview.reasoningTitle) && (
-                <details className="reasoning">
+                <details
+                  key={
+                    /\S/.test(preview.content ?? "") ? "summary" : "thinking"
+                  }
+                  className="reasoning"
+                >
                   <summary>{preview.reasoningTitle || t("思考过程")}</summary>
                   <div>{preview.reasoning}</div>
                 </details>

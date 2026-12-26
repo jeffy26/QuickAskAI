@@ -68,6 +68,8 @@ export const ConversationPane = memo(function ConversationPane({
   // Virtuoso compensates for resizing rows during upward scrolling. Keep the
   // growing reply in the measured footer, where it cannot move earlier text.
   const latestReply = last?.role === "assistant" ? last : null;
+  const thinkingId =
+    latestReply && !/\S/.test(latestReply.content) ? latestReply.id : undefined;
   const history = useMemo(
     () => (latestReply ? messages.slice(0, -1) : messages),
     [latestReply, messages],
@@ -78,7 +80,7 @@ export const ConversationPane = memo(function ConversationPane({
   const reasoningKey = `${lastUserId || ""}:${collapseThroughMessageId || ""}`;
   const [reasoning, setReasoning] = useState<{
     key: string;
-    open: Record<string, boolean>;
+    open: Record<string, { thinking: boolean; open: boolean }>;
   }>({ key: reasoningKey, open: {} });
   const scroller = useRef<HTMLElement | null>(null);
   // Pinning is a user intent, not the transient "at bottom" result while a token grows the DOM.
@@ -109,11 +111,11 @@ export const ConversationPane = memo(function ConversationPane({
         key: reasoningKey,
         open: {
           ...(previous.key === reasoningKey ? previous.open : {}),
-          [id]: open,
+          [id]: { thinking: id === thinkingId, open },
         },
       }));
     },
-    [reasoningKey],
+    [reasoningKey, thinkingId],
   );
   const followFrame = useCallback(function followFrame(now: number) {
     scheduled.current = null;
@@ -198,18 +200,20 @@ export const ConversationPane = memo(function ConversationPane({
     if (movedDown && gap <= 2) resumeFollow();
   }
   function cardFor(index: number, message: Message): CardProps {
+    // A toggle applies only to its phase. Collapse on the first answer text,
+    // then respect a manual reopen throughout the remaining stream.
+    const thinking = message.id === thinkingId;
+    const manual =
+      reasoning.key === reasoningKey ? reasoning.open[message.id] : undefined;
     return {
       message,
       recovery: message === latestReply ? recovery : undefined,
       onSource,
       provider,
       reasoningOpen:
-        reasoning.key === reasoningKey &&
-        reasoning.open[message.id] !== undefined
-          ? reasoning.open[message.id]
-          : message.id === lastAssistantId &&
-            index > collapseIndex &&
-            index > lastUserIndex,
+        manual?.thinking === thinking
+          ? manual.open
+          : thinking && index > collapseIndex && index > lastUserIndex,
       onReasoningToggle: toggleReasoning,
     };
   }

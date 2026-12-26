@@ -33,7 +33,7 @@ async function command(method, params = {}) {
   switch (method) {
     case "initialize":
       settings = params;
-      runner.settings = params;
+      runner.updateSettings(params);
       await Promise.all(
         Object.values(providers).map((p) => p.configure(params)),
       );

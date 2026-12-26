@@ -169,7 +169,7 @@ export class DeepSeek extends WebProvider {
       }
     };
     try {
-      await this.ready(remoteId, notify);
+      await this.readyForSend(task, notify);
       await ensureFresh(this.page, task);
       this.emit({ kind: "connection", status: "ready" });
       if (this.cancelled) {
@@ -195,7 +195,9 @@ export class DeepSeek extends WebProvider {
           { timeout: 60000 },
         );
       }
-      await this.page.locator(input).first().fill(task.text);
+      await this.writeInput(task, () =>
+        this.page.locator(input).first().fill(task.text),
+      );
       cdp = await this.context.newCDPSession(this.page);
       const publish = () =>
         notify({
@@ -251,6 +253,14 @@ export class DeepSeek extends WebProvider {
       await this.ensureEditor(() => this.cancelled);
       if (this.cancelled) throw new Error("已取消，未发送消息。");
       await ensureFresh(this.page, task);
+      if (task.freshHandoff) {
+        const actual = await this.page
+          .locator(input)
+          .first()
+          .evaluate((node) => node.value ?? node.innerText);
+        if (actual.replace(/\r\n/g, "\n") !== task.text.replace(/\r\n/g, "\n"))
+          throw Error("DeepSeek 未完整接收交接内容，未发送消息。");
+      }
       notify({ kind: "prepared" });
       submitted = true;
       capture.armed = true;

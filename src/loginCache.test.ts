@@ -11,12 +11,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("expires four hours after verification, independent of reads or other providers", () => {
+it("expires eight hours after verification, independent of reads or other providers", () => {
   const start = Date.now();
   recordConnection("doubao", "ready");
   const checked = Number(localStorage.getItem("quickask-login-checked-doubao"));
   expect(checked).toBeGreaterThanOrEqual(start);
-  expect(loginCacheMs).toBe(14_400_000);
+  expect(loginCacheMs).toBe(28_800_000);
+  expect(hasCachedLogin("doubao", checked + 14_400_000)).toBe(true);
   expect(hasCachedLogin("doubao", checked - 1)).toBe(false);
   expect(hasCachedLogin("doubao", checked + loginCacheMs - 1)).toBe(true);
   expect(hasCachedLogin("qianwen")).toBe(false);

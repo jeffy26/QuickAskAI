@@ -131,6 +131,7 @@ export default function App() {
   );
   const connection = connections[provider];
   const loginRequired = connection === "needs_login";
+  const [loginToSend, setLoginToSend] = useState<Provider | null>(null);
   const setConnection = (status: string, target: Provider = provider) =>
     setConnections((s) => ({ ...s, [target]: status }));
   const sending = useRef(false);
@@ -561,26 +562,34 @@ export default function App() {
     setConnection(check ? "checking" : "login");
     setNotice("");
     try {
-      const result = await call<{ warning?: string }>("engine_call", {
-        method: check ? "check" : "login",
-        params: { provider },
-      });
+      const result = await call<{ connected: boolean; warning?: string }>(
+        "engine_call",
+        {
+          method: check ? "check" : "login",
+          params: { provider },
+        },
+      );
+      if (!result?.connected) throw Error(t("请在浏览器完成登录"));
       setConnection("ready");
       recordConnection(provider, "ready");
       setIssues((old) => ({ ...old, [provider]: undefined }));
       if (result?.warning) showNotice(result.warning, "info");
+      return true;
     } catch (e) {
+      const fallback =
+        connection === "restricted" || loginRequired ? connection : "offline";
       setConnections((s) => ({
         ...s,
-        [provider]: ["login", "checking", "connecting"].includes(s[provider])
-          ? connection === "restricted"
-            ? "restricted"
-            : "offline"
+        [provider]: ["login", "checking", "connecting", "offline"].includes(
+          s[provider],
+        )
+          ? fallback
           : s[provider],
       }));
       showNotice(String(e));
+      return false;
     } finally {
-      setWorking(false);
+      if (!sending.current) setWorking(false);
       input.current?.focus({ preventScroll: true });
     }
   }
@@ -629,7 +638,6 @@ export default function App() {
     const destination = transfer?.target || provider;
     if (
       (!question.trim() && !images.length) ||
-      (!transfer && loginRequired) ||
       busy(current?.status) ||
       working ||
       sending.current
@@ -642,10 +650,36 @@ export default function App() {
       return;
     }
     setNotice("");
-    flushSync(() => setCollapseThroughMessageId(current?.messages.at(-1)?.id));
     sending.current = true;
     setWorking(true);
     try {
+      let draftId: string | null = null;
+      if (!transfer && loginRequired) {
+        // Opening the browser blurs the panel and saves the draft. Give it
+        // a stable ID first so that the resumed turn uses that same row.
+        const selection = selectionRequest.current;
+        draftId = await persistDraft();
+        if (!draftId || selection !== selectionRequest.current) return;
+        flushSync(() => {
+          setSelected(draftId);
+          setLoginToSend(provider);
+        });
+        if (!(await connect())) return;
+        const active = state.current;
+        if (
+          selection !== selectionRequest.current ||
+          active.provider !== destination ||
+          active.selected !== draftId ||
+          active.text !== question ||
+          active.attachments !== images
+        ) {
+          showNotice(t("对话或草稿已更改，已取消自动发送。"), "info");
+          return;
+        }
+      }
+      flushSync(() =>
+        setCollapseThroughMessageId(current?.messages.at(-1)?.id),
+      );
       const requestId = id();
       const createdAt = Date.now();
       if (transfer) {
@@ -657,7 +691,7 @@ export default function App() {
         current && !transfer
           ? structuredClone(current)
           : {
-              id: id(),
+              id: draftId ?? id(),
               title:
                 (transfer ? current?.title : question.trim().slice(0, 36)) ||
                 t("图片对话"),
@@ -734,6 +768,7 @@ export default function App() {
           params: {
             provider: c.provider,
             freshHandoff: !!handoff && !c.remoteConversationId,
+            loginIfNeeded: !handoff && !loginRequired,
             conversationId: c.id,
             requestId,
             remoteConversationId: c.remoteConversationId,
@@ -761,6 +796,7 @@ export default function App() {
       showNotice(String(e));
     } finally {
       sending.current = false;
+      setLoginToSend(null);
       setWorking(false);
     }
   }
@@ -1042,14 +1078,12 @@ export default function App() {
                 aria-label={currentBusy ? t("停止生成") : t("发送消息")}
                 title={
                   loginRequired && !currentBusy
-                    ? t("请先在右下角登录")
+                    ? t("登录成功后自动发送")
                     : undefined
                 }
                 disabled={
                   !currentBusy &&
-                  ((!text.trim() && !attachments.length) ||
-                    working ||
-                    loginRequired)
+                  ((!text.trim() && !attachments.length) || working)
                 }
                 onClick={currentBusy ? stop : () => send()}
               >
@@ -1191,7 +1225,10 @@ export default function App() {
               title={t(providerNames[provider])}
             >
               <i aria-hidden="true" />
-              {t(loginLabels[connection] || loginLabels.unchecked)}
+              {connection === "login" &&
+              (loginToSend === provider || currentBusy)
+                ? t("请在浏览器登录，成功后自动发送")
+                : t(loginLabels[connection] || loginLabels.unchecked)}
             </span>
             {["unchecked", "offline", "needs_login", "restricted"].includes(
               connection,
@@ -1456,7 +1493,7 @@ function SettingsPanel({
                 <div className="setting-row">
                   <label htmlFor="memory-mode">
                     {t("后台策略")}
-                    <small>{t("省内存模式空闲 10 分钟后关闭浏览器")}</small>
+                    <small>{t("省内存模式空闲 4 小时后关闭浏览器")}</small>
                   </label>
                   <select
                     id="memory-mode"

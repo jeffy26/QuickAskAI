@@ -20,13 +20,33 @@ async function event(payload){if(payload.conversationId&&chats[payload.conversat
 mockIPC(async(cmd,args={})=>{calls.push({cmd,args:JSON.parse(JSON.stringify(args))});switch(cmd){
 case 'engine_call':{
   if(args.method==='summarize'){
+    const consumed=window.fixture.summaryCut || args.params.transcript.length;
+    window.fixture.summaryCut=0;
+    await event({kind:'handoff', requestId:args.params.requestId, consumed});
+    if(window.fixture.pauseBeforeSummary) {
+      window.fixture.pauseBeforeSummary=false;
+      await event({kind:'handoff', requestId:args.params.requestId,reasoning:'内部思考内容',content:''});
+      await new Promise(r=>window.fixture.startSummary=r);
+    }
     await event({kind:'handoff', requestId:args.params.requestId,reasoning:'内部思考内容',content:'## 对话背景\\n讨论电商系统的设计。'});
     await new Promise(r=>window.fixture.finishSummary=r);
-    return {summary:'## 对话背景\\n讨论电商系统的设计。'};
+    return {summary:consumed<args.params.transcript.length?'第一段摘要':'## 对话背景\\n讨论电商系统的设计。',consumed};
   }
-  if(args.method==='check'||args.method==='login'){if(args.method==='login'){await event({kind:'connection',provider:args.params.provider,status:'login',detail:'请在浏览器中完成登录。'});if(loginWait)await loginWait;}await event({kind:'connection',provider:args.params.provider,status:'ready',detail:'已连接 '+{deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包'}[args.params.provider]});return {connected:true};}if(args.method==='send'){currentTask=args.params;await event({kind:'generating',conversationId:currentTask.conversationId,requestId:currentTask.requestId});return {accepted:true};}return {};
+  if(args.method==='check'||args.method==='login'){
+    if(args.method==='login'){
+      await event({kind:'connection',provider:args.params.provider,status:'login',detail:'请在浏览器中完成登录。'});
+      if(loginWait) {
+        const error=await loginWait;
+        if(error) throw Error(error);
+      }
+    }
+    await event({kind:'connection',provider:args.params.provider,status:'ready',detail:'已连接 '+{deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包'}[args.params.provider]});
+    return {connected:true};
+  }
+  if(args.method==='send'){currentTask=args.params;await event({kind:'generating',conversationId:currentTask.conversationId,requestId:currentTask.requestId});return {accepted:true};}return {};
 }
 case 'load_settings':return settings;
+
 case 'check_update':return window.fixture.nextRelease ?? null;
 case 'install_update':throw 'download';
 case 'storage_notice':return location.search.includes('recovery=1')?'本地数据库已重建，恢复 29 条对话。原文件备份：C:/Users/Test/AppData/Local/ai.quickask.desktop/recovery/test/original':null;
@@ -54,7 +74,7 @@ const {default:App}=await import('/src/App.tsx');createRoot(document.getElementB
 window.fixture.holdImage=()=>{attachmentWait=new Promise(resolve=>releaseAttachment=resolve);};
 window.fixture.releaseImage=()=>{attachmentWait=null;releaseAttachment();};
 window.fixture.holdLogin=()=>{loginWait=new Promise(resolve=>releaseLogin=resolve);};
-window.fixture.releaseLogin=()=>{loginWait=null;releaseLogin();};
+window.fixture.releaseLogin=(error)=>{loginWait=null;releaseLogin(error);};
 window.fixture.openReply=(conversationId)=>emit('app-shown',{reset:false,activation:++activation,conversationId});
 `;
 const server = await createServer({
@@ -406,6 +426,12 @@ try {
     localStorage.setItem("quickask-login-checked-deepseek", String(Date.now() - 14_400_000));
     return window.fixture.show();
   });
+  await page.waitForTimeout(280);
+  assert.equal(await probes(), beforeWake, "four-hour browser idle cutoff preserves login cache");
+  await page.evaluate(() => {
+    localStorage.setItem("quickask-login-checked-deepseek", String(Date.now() - 28_800_000));
+    return window.fixture.show();
+  });
   await page.waitForFunction(previous => window.fixture.calls.filter(c =>
     c.args.method === "warm" && c.args.params.provider === "deepseek" &&
     c.args.params.loginOnly).length === previous + 1, beforeWake);
@@ -417,10 +443,11 @@ try {
     await footer.getByRole("button",{name:"重新检查"}).click();
     await footer.getByText("已登录", { exact: true }).waitFor();
   }
-  console.log("Login cache passed: wake before/after four hours and distinct page/network recovery.");
+  console.log("Login cache passed: wake at four and eight hours and distinct page/network recovery.");
   await page.getByLabel("设置", { exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "设置" });
   await dialog.waitFor();
+  await dialog.getByText("省内存模式空闲 4 小时后关闭浏览器").waitFor();
   assert.equal(await dialog.getByRole("button", { name: /登录/ }).count(), 0);
   const recorder = page.getByLabel("唤起快捷键", { exact: true });
   const mac = await page.evaluate(() => /^Mac/.test(navigator.platform));
@@ -817,12 +844,25 @@ try {
     "During thinking, a more compact Markdown layout must not shorten the scroll area",
   );
   assert.equal(await page.locator(".bottom-button").count(), 0);
+  const currentThought = page.locator(".reasoning").filter({ hasText: "核对来源" });
   await page.evaluate(
-    (text) => window.fixture.stream("开始展示正文。", 3, text),
+    (text) => window.fixture.stream("  \n", 3, text),
+    completedThought,
+  );
+  assert.equal(await currentThought.getAttribute("open"), "", "Whitespace is not answer text");
+  await page.evaluate(
+    (text) => window.fixture.stream("开始展示正文。", 4, text),
     completedThought,
   );
   const thoughtReply = page.getByText("开始展示正文。", { exact: true });
   await thoughtReply.waitFor();
+  assert.equal(await currentThought.getAttribute("open"), null);
+  // Shrinking the footer brings older virtual rows back into view. Allow
+  // their measurements and the existing scroll-follow animation to settle.
+  await page.waitForFunction(() => {
+    const el = document.querySelector("[data-virtuoso-scroller]");
+    return el.scrollHeight - el.clientHeight - el.scrollTop < 2;
+  }, undefined, { timeout: 1500 });
   assert.ok(
     await thoughtReply.evaluate((reply) => {
       const viewport = reply
@@ -833,10 +873,19 @@ try {
     }),
     "The first answer text must stay visible after thinking compacts",
   );
-  assert.ok(
-    (await scroller.evaluate((el) => el.scrollTop)) >= thoughtMotion[0].top - 1,
-    "Starting the answer should retain the reading position from thinking",
+  assert.equal(
+    await currentThought.evaluate((node) => node.closest(".message").style.minHeight),
+    "",
+    "Auto-collapse must remove reserved thinking height",
   );
+  await currentThought.locator("summary").click();
+  await page.getByRole("link", { name: "核对来源", exact: true }).waitFor();
+  await page.evaluate(
+    (text) => window.fixture.stream("开始展示正文。继续输出。", 5, text),
+    completedThought,
+  );
+  await page.getByText("开始展示正文。继续输出。", { exact: true }).waitFor();
+  assert.equal(await currentThought.getAttribute("open"), "", "A manual reopen survives later tokens");
   await page.evaluate(() => {
     const t = window.fixture.task();
     return window.fixture.event({ ...t, kind: "completed" });
@@ -848,6 +897,7 @@ try {
     const card = source?.closest(".message");
     return card?.style.minHeight === "" && card.getAnimations().length === 0;
   });
+  assert.equal(await currentThought.getAttribute("open"), "", "Completion keeps a manual reopen");
   console.log(
     `Thinking stream: nested Markdown completed with a ${largestThoughtRetreat}px maximum backward step.`,
   );
@@ -1096,9 +1146,7 @@ try {
   assert.equal(await page.locator(".notice").count(), 0);
   const prompt = page.getByLabel("提问输入框");
   await prompt.fill("豆包接入测试");
-  assert.ok(await page.getByLabel("发送消息", { exact: true }).isDisabled());
-  await prompt.press("Enter");
-  assert.equal(await prompt.inputValue(), "豆包接入测试");
+  assert.ok(await page.getByLabel("发送消息", { exact: true }).isEnabled());
   await page.evaluate(() => window.fixture.holdLogin());
   const login = footer.getByRole("button", { name: "登录 豆包", exact: true });
   await login.click();
@@ -1110,15 +1158,36 @@ try {
   assert.equal(await login.count(), 0);
   assert.equal(await page.locator(".notice").count(), 0);
   assert.equal(await prompt.inputValue(), "豆包接入测试");
+  assert.notEqual(await page.evaluate(() => window.fixture.task()?.provider), "doubao",
+    "Signing in from the footer alone must not send the draft");
+  await page.evaluate(() => {
+    window.fixture.holdLogin();
+    return window.fixture.event({kind:"connection", provider:"doubao", status:"needs_login"});
+  });
+  await footer.getByText("未登录", { exact: true }).waitFor();
   await page
     .getByLabel("添加图片", { exact: true })
     .setInputFiles({ ...image, name: "豆包图片.png" });
   await page.locator(".attachment-strip img").waitFor();
   await page.getByLabel("提问输入框").fill("豆包接入测试");
   await page.getByLabel("发送消息", { exact: true }).click();
+  await footer.getByText("请在浏览器登录，成功后自动发送").waitFor();
+  await page.evaluate(() => window.fixture.blur());
+  await prompt.press("Enter");
+  assert.notEqual(await page.evaluate(() => window.fixture.task()?.provider), "doubao");
+  await page.evaluate(() => window.fixture.releaseLogin());
   await page.waitForFunction(
     () => window.fixture.task()?.provider === "doubao",
   );
+  const doubaoTurn = await page.evaluate(() => window.fixture.task());
+  assert.equal(doubaoTurn.text, "豆包接入测试");
+  assert.equal(doubaoTurn.loginIfNeeded, false);
+  assert.equal(await page.evaluate(() => window.fixture.calls.filter(
+    c => c.args.method === "send" && c.args.params.provider === "doubao").length), 1);
+  const savedDraftIds = await page.evaluate(() => window.fixture.calls
+    .filter(c => c.cmd === "save_conversation" && c.args.conversation.draft === "豆包接入测试")
+    .map(c => c.args.conversation.id));
+  assert.deepEqual(savedDraftIds, [doubaoTurn.conversationId]);
   assert.equal(
     (await page.evaluate(() => window.fixture.task())).attachments[0].name,
     "豆包图片.png",
@@ -1183,6 +1252,10 @@ try {
     .locator(".reasoning summary")
     .filter({ hasText: "正在思考" })
     .waitFor();
+  await page.locator(".reasoning summary").click();
+  await page.locator(".reasoning:not([open])").waitFor();
+  await page.locator(".reasoning summary").click();
+  await page.locator(".reasoning[open]").waitFor();
   await page.evaluate(async () => {
     const task = window.fixture.task();
     await window.fixture.event({
@@ -1200,6 +1273,10 @@ try {
       remoteConversationId: "doubao-A",
     });
   });
+  await page.getByText("豆包回复正文", { exact: true }).waitFor();
+  assert.equal(await page.locator(".reasoning[open]").count(), 0,
+    "A manual reopen while thinking still collapses at answer start");
+  await page.locator(".reasoning summary").click();
   await page
     .locator(".reasoning blockquote")
     .filter({ hasText: "搜索 1 个关键词，参考 6 篇资料" })
@@ -1467,14 +1544,34 @@ try {
   await modal.getByText("自定义要求",{exact:true}).click();
   await modal.locator("textarea").fill("只检查接口设计");
   await page.screenshot({path:".artifacts/handoff-picker.png"});
+  await page.evaluate(() => {
+    window.fixture.pauseBeforeSummary = true;
+    window.fixture.summaryCut = 30;
+  });
   await modal.getByText("开始交接").click();
+  await modal.locator("details:not([open]) summary").click();
+  await modal.locator("details[open]").waitFor();
+  await page.evaluate(() => window.fixture.startSummary());
   await modal.locator(".markdown h2").waitFor();
   assert.equal(await modal.locator("details[open]").count(),0);
   await modal.locator("summary").click();
   assert.equal(await modal.locator("details[open]").count(),1);
   const req = await page.evaluate(()=>window.fixture.calls.find(c=>c.args.method==="summarize").args.params);
   assert.equal(req.thinking,false);
-  assert.ok(!req.text.includes("原来的草稿"));
+  assert.ok(!req.transcript.includes("原来的草稿"));
+  assert.ok(req.transcript.includes("问题 0"));
+  assert.equal(req.provider, "deepseek");
+  await modal.locator(".handoff-status").filter({hasText:"0–"}).waitFor();
+  await page.evaluate(() => window.fixture.finishSummary());
+  await modal.locator(".handoff-status").filter({hasText:"–100%"}).waitFor();
+  await modal.locator(".markdown h2").waitFor();
+  const nextSummary = await page.evaluate(() => window.fixture.calls
+    .filter(c => c.args.method === "summarize")[1].args.params);
+  assert.equal(nextSummary.transcript, req.transcript.slice(30));
+  assert.ok(nextSummary.text.includes("第一段摘要"));
+  assert.equal(nextSummary.provider, req.provider);
+  assert.equal(nextSummary.thinking, req.thinking);
+  assert.equal(await page.evaluate(() => window.fixture.task()), undefined);
   await page.screenshot({path:".artifacts/handoff-stream.png"});
   await page.evaluate(()=>window.fixture.finishSummary());
   await page.waitForFunction(()=>window.fixture.task()?.provider==="doubao");
@@ -1483,6 +1580,7 @@ try {
   assert.equal(sent.thinking,false);
   assert.ok(!sent.remoteConversationId && sent.conversationId!=="c0");
   assert.ok(sent.text.includes("只检查接口设计") && !sent.text.includes("内部思考内容"));
+  assert.ok(sent.text.includes("讨论电商系统的设计") && !sent.text.includes("第一段摘要"));
   await page.evaluate(async()=>{
     const task=window.fixture.task();
     await window.fixture.stream("建议采用版本化接口。",1);
@@ -1496,11 +1594,87 @@ try {
   await transfer.click();
   await modal.getByText("开始交接").click();
   await modal.locator(".markdown h2").waitFor();
+  assert.equal((await modal.locator(".handoff-status").innerText()).includes("%"), false);
   await modal.getByText("取消").click();
   await page.evaluate(()=>window.fixture.finishSummary());
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(()=>window.fixture.calls.filter(c=>c.args.method==="send").length),1);
   console.log("Handoff UI passed: custom intent, draft, thinking, target message, source navigation and cancellation.");
+  await page.evaluate(() => localStorage.setItem("quickask-provider", "deepseek"));
+  await page.reload();
+  await prompt.waitFor();
+  const signInToSend = footer.getByText("请在浏览器登录，成功后自动发送");
+  const markSignedOut = async () => {
+    await page.evaluate(() => {
+      window.fixture.holdLogin();
+      return window.fixture.event({ kind:"connection", provider:"deepseek", status:"needs_login" });
+    });
+    await footer.getByText("未登录", { exact:true }).waitFor();
+  };
+  const callsFor = (method) => page.evaluate((name) => window.fixture.calls
+    .filter(c => c.args.method === name).map(c => c.args.params), method);
+  await markSignedOut();
+  await prompt.press("Enter");
+  assert.equal((await callsFor("login")).length, 0, "Empty messages do not open login");
+  await prompt.fill("hello");
+  await prompt.press("Shift+Enter");
+  assert.equal((await callsFor("login")).length, 0);
+  await prompt.fill("hello");
+  await prompt.press("Enter");
+  await signInToSend.waitFor();
+  await prompt.press("Enter");
+  assert.equal((await callsFor("login")).length, 1);
+  assert.equal((await callsFor("send")).length, 0);
+  await page.evaluate(() => window.fixture.releaseLogin("登录窗口已关闭。"));
+  await footer.getByText("未登录", { exact:true }).waitFor();
+  assert.equal(await prompt.inputValue(), "hello");
+  assert.equal((await callsFor("send")).length, 0);
+  await markSignedOut();
+  await prompt.press("Enter");
+  await signInToSend.waitFor();
+  await page.evaluate(() => window.fixture.releaseLogin());
+  await page.waitForFunction(() => window.fixture.task()?.text === "hello");
+  assert.equal((await callsFor("send")).length, 1);
+  assert.equal((await callsFor("send"))[0].provider, "deepseek");
+  await page.evaluate(() => window.fixture.event({
+    ...window.fixture.task(), kind:"completed", remoteConversationId:"thread-1"
+  }));
+  await markSignedOut();
+  await prompt.fill("修改前");
+  await prompt.press("Enter");
+  await signInToSend.waitFor();
+  await prompt.fill("修改后");
+  await page.evaluate(() => window.fixture.releaseLogin());
+  await page.getByText("对话或草稿已更改，已取消自动发送。").waitFor();
+  assert.equal(await prompt.inputValue(), "修改后");
+  assert.equal((await callsFor("send")).length, 1);
+  await markSignedOut();
+  await prompt.fill("");
+  await page.getByLabel("添加图片", { exact: true }).setInputFiles(image);
+  await page.locator(".attachment-strip img").waitFor();
+  await prompt.press("Enter");
+  await signInToSend.waitFor();
+  await page.evaluate(() => window.fixture.releaseLogin());
+  await page.waitForFunction(() => window.fixture.task()?.attachments.length === 1);
+  const turns = await callsFor("send");
+  assert.equal(turns.length, 2);
+  assert.equal(turns[1].text, "");
+  assert.equal(turns[1].attachments[0].name, image.name);
+  assert.equal(turns[1].conversationId, turns[0].conversationId);
+  assert.equal(turns[1].remoteConversationId, "thread-1");
+  await page.evaluate(() => window.fixture.event({ ...window.fixture.task(), kind:"completed" }));
+  await markSignedOut();
+  await prompt.fill("保留在原对话");
+  await prompt.press("Enter");
+  await signInToSend.waitFor();
+  await page.getByRole("button", { name: "最近对话", exact: true }).click();
+  await page.locator("[data-history-id=c0]").click();
+  await page.locator(".conversation-title").filter({hasText:"历史对话 0"}).waitFor();
+  await page.evaluate(() => window.fixture.releaseLogin());
+  await page.getByText("对话或草稿已更改，已取消自动发送。").waitFor();
+  assert.equal((await callsFor("send")).length, 2);
+  assert.equal(await prompt.inputValue(), "");
+  console.log("Sign-in send passed: Enter, click, draft identity on blur, cancellation, edits, images and continuation.");
   assert.deepEqual(errors, []);
   console.log(
     "Focus UI and existing regressions passed: history collapse/open/send, smooth downward transition, bounded native resizes, reasoning stream/default-open/manual-collapse, timed notice, compact composer/history, default thinking, bounded dialog, shortcut recording, streaming follow/pause/resume, mouse-only history selection.",

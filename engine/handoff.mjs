@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { clickWebsiteControl } from "./send-button.mjs";
+import { stageSummary } from "./handoff-input.mjs";
 
 const sites = {
   deepseek: {
@@ -162,7 +163,7 @@ export async function summarize(source, params, job, emit) {
     ? page.url()
     : "about:blank";
   const marker = "QA-Handoff-" + randomUUID();
-  let remoteId, latest, terminal;
+  let remoteId, latest, terminal, consumed;
   try {
     // Reset even if the previous page already had the provider's home URL.
     // Each adapter must navigate to, and validate, an empty new conversation.
@@ -183,11 +184,24 @@ export async function summarize(source, params, job, emit) {
     };
     page.setDefaultTimeout(15000);
     job.cancel = () => temp.cancel();
+    const prefix = marker + "\n" + params.text;
+    // Plan inside the fresh chat, after the provider has selected its mode.
+    // The marker, instructions and actual previous summary all count.
+    temp.writeInput = async (task, write) => {
+      consumed = await stageSummary(
+        temp,
+        task,
+        write,
+        params.transcript,
+        () => job.cancelled,
+      );
+      emit({ kind: "handoff", requestId: params.requestId, consumed });
+    };
     await temp.generate(
       {
         provider: params.provider,
         requestId: params.requestId,
-        text: marker + "\n" + params.text,
+        text: prefix,
         thinking: params.thinking,
         freshHandoff: true,
         attachments: [],
@@ -211,6 +225,7 @@ export async function summarize(source, params, job, emit) {
     if (job.cancelled || terminal?.kind === "interrupted")
       throw Error("已取消");
     if (
+      !consumed ||
       terminal?.kind !== "completed" ||
       !latest?.trim() ||
       !remoteId ||
@@ -218,7 +233,7 @@ export async function summarize(source, params, job, emit) {
       latest.includes(marker)
     )
       throw Error(terminal?.detail || "未收到完整摘要");
-    return { summary: latest.trim() };
+    return { summary: latest.trim(), consumed };
   } finally {
     job.cancel = undefined;
     // Delivery uses another provider and never waits for this cleanup.

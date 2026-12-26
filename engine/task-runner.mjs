@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { summarize } from "./handoff.mjs";
+const idleTimeoutMs = 4 * 60 * 60 * 1000;
+
 export class TaskRunner {
   constructor(providers, emit) {
     this.providers = providers;
@@ -125,10 +127,16 @@ export class TaskRunner {
       else this.scheduleIdle();
     }
   }
+  updateSettings(settings) {
+    const changed = this.settings.memoryMode !== settings.memoryMode;
+    this.settings = settings;
+    if (changed && !this.running && !this.controlBusy && !this.warming)
+      this.scheduleIdle();
+  }
   scheduleIdle() {
     clearTimeout(this.idle);
     if (this.settings.memoryMode !== "ready")
-      this.idle = setTimeout(() => this.close(), 600000).unref();
+      this.idle = setTimeout(() => this.close(), idleTimeoutMs).unref();
   }
   async warm(id, remoteId, thinking, loginOnly = false) {
     // A platform switch during another provider's check must not lose the
@@ -192,6 +200,8 @@ export class TaskRunner {
       !params.requestId ||
       typeof params.text !== "string" ||
       !params.text.trim() ||
+      typeof params.transcript !== "string" ||
+      !params.transcript.length ||
       typeof params.thinking !== "boolean" ||
       this.running ||
       this.controlBusy
@@ -233,7 +243,13 @@ export class TaskRunner {
           kind: "interrupted",
           detail: "已取消，未发送消息。",
         });
-      } else await this.provider(this.running.provider).cancel();
+      } else {
+        const provider = this.provider(this.running.provider);
+        // The login page has no active answer to stop. Cancel the pending
+        // send without touching any control in the user's browser.
+        if (provider.loginBusy) provider.cancelled = true;
+        else await provider.cancel();
+      }
     }
   }
   async close() {

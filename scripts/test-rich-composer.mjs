@@ -54,6 +54,16 @@ try {
   });
   assert.equal(await page.evaluate(() => window.sends), 2);
 
+  await page.setContent(
+    '<section data-testid="chat_input"><div class="ProseMirror" contenteditable="true"><p>问题</p><p><br class="ProseMirror-trailingBreak"></p><p>作品格式</p></div><button data-testid="chat_input_send_button">发送</button></section>',
+  );
+  assert.equal((await doubaoComposerState(page)).text, "问题\n\n作品格式");
+  await clickSendButton(page, {
+    button: '[data-testid="chat_input_send_button"]',
+    input: '[contenteditable="true"]',
+    text: "问题\n\n作品格式",
+  });
+
   for (const text of ["", "看看图片\n第二行"]) {
     await page.setContent(
       `<section data-testid="chat_input"><div contenteditable="true"><p id="text"></p><div contenteditable="false"><button data-testid="attachment_file_item"><span>图片.png</span></button></div></div><button data-testid="chat_input_send_button" data-disabled="false" onclick="window.imageSends=(window.imageSends||0)+1">发送</button></section>`,

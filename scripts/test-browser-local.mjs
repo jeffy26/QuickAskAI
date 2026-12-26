@@ -45,13 +45,13 @@ try {
   });
   await assert.rejects(() => adapter.inspectRestriction(), /禁言/);
   await adapter.clearRestriction();
-  const env = await page.evaluate(() => ({
-    webdriver: navigator.webdriver,
-    headlessUA: /HeadlessChrome/.test(navigator.userAgent),
-  }));
   if (process.platform === "win32") {
-    assert.equal(env.webdriver, false);
-    assert.equal(env.headlessUA, false);
+    // Checking visibility after CDP connects would miss a flash at startup.
+    assert.match(
+      await page.evaluate(() => navigator.userAgent),
+      /HeadlessChrome/,
+    );
+    assert.equal(context.setVisible, undefined);
     const cdp = await context.browser().newBrowserCDPSession();
     const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
     const pid = processInfo.find((p) => p.type === "browser").id;
@@ -84,14 +84,24 @@ public static int Count(uint process){int n=0;EnumWindows((h,l)=>{uint p;GetWind
   }
   await page.evaluate(() => localStorage.setItem("fixture", "persistent"));
   await context.close();
-  context = await launchManagedBrowser(profile, undefined, false);
-  await context.pages()[0].goto(url);
+  const resume = url + "/chat/resume";
+  context = await launchManagedBrowser(profile, undefined, false, resume);
+  const resumed = context.pages()[0];
+  if (process.platform === "win32") {
+    await resumed.waitForURL(resume);
+    assert.match(
+      await resumed.evaluate(() => navigator.userAgent),
+      /HeadlessChrome/,
+    );
+  } else await resumed.goto(resume);
+  await resumed.locator("textarea").fill("continue");
+  assert.equal(await resumed.locator("textarea").inputValue(), "continue");
   assert.equal(
     await context.pages()[0].evaluate(() => localStorage.getItem("fixture")),
     "persistent",
   );
   console.log(
-    "LOCAL_BROWSER_OK: ordinary browser mode, hidden native windows, persistent profile, restart/cleanup; no provider requests.",
+    "LOCAL_BROWSER_OK: windowless startup, persistent profile, conversation restart/cleanup; no provider requests.",
   );
 } finally {
   await context?.close();

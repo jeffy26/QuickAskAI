@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import {
   intents,
-  splitTranscript,
   summaryPrompt,
   targetPrompt,
   transcript,
@@ -51,9 +50,8 @@ it("uses five different instructions, preserving the summary", () => {
   expect(prompts.every((p) => p.includes("摘要内容"))).toBe(true);
   expect(prompts[4]).toContain("逐条校对");
 });
-it("splits long turns at Unicode boundaries and carries forward earlier context", () => {
-  const parts = splitTranscript("字😀".repeat(8000));
-  expect(parts.length).toBeGreaterThan(1);
-  expect(parts.join("")).toBe("字😀".repeat(8000));
-  expect(summaryPrompt(parts[1], "之前的要求")).toContain("之前的要求");
+it("includes earlier context only when continuing a summary", () => {
+  expect(summaryPrompt("")).not.toContain("阶段摘要");
+  expect(summaryPrompt("之前的要求")).toContain("之前的要求");
+  expect(summaryPrompt("")).toMatch(/对话资料：\n$/);
 });

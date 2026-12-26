@@ -106,6 +106,75 @@ function providerFor(create) {
   return provider;
 }
 
+test("a signed-out send rechecks the same remote conversation once after verified login", async () => {
+  const provider = providerFor(() => {});
+  const calls = [];
+  provider.ready = async (remote, phase) => {
+    calls.push(remote);
+    assert.equal(phase, progress);
+    if (calls.length === 1) provider.requireLogin();
+    return { settleMs: 300 };
+  };
+  const progress = () => {};
+  provider.login = async () => {
+    calls.push("login");
+    return { connected: true };
+  };
+  const task = { remoteConversationId: "original", loginIfNeeded: true };
+  assert.deepEqual(await provider.readyForSend(task, progress), {
+    settleMs: 300,
+  });
+  assert.deepEqual(calls, ["original", "login", "original"]);
+  calls.length = 0;
+  provider.ready = async () => provider.requireLogin();
+  await assert.rejects(provider.readyForSend(task), { code: "LOGIN_REQUIRED" });
+  assert.deepEqual(calls, ["login"], "no repeated sign-in prompt");
+});
+
+test("only an explicit send and a confirmed login challenge may open sign-in", async () => {
+  const provider = providerFor(() => {});
+  let opened = 0;
+  provider.login = async () => {
+    opened++;
+    return { connected: true };
+  };
+  const task = { loginIfNeeded: true };
+  provider.ready = async () => provider.requireLogin();
+  await assert.rejects(provider.readyForSend({}), { code: "LOGIN_REQUIRED" });
+  provider.cancelled = true;
+  await assert.rejects(provider.readyForSend(task), { code: "LOGIN_REQUIRED" });
+  provider.cancelled = false;
+  provider.blocked = "restricted";
+  await assert.rejects(provider.readyForSend(task), { code: "LOGIN_REQUIRED" });
+  provider.blocked = null;
+  for (const code of ["NETWORK_UNAVAILABLE", "PAGE_ERROR", "OTHER"]) {
+    provider.ready = async () => {
+      throw Object.assign(Error("登录失败"), { code });
+    };
+    await assert.rejects(provider.readyForSend(task), { code });
+  }
+  assert.equal(opened, 0);
+});
+
+test("a closed login, failed confirmation or cancelled send never resumes readiness", async () => {
+  const task = { loginIfNeeded: true };
+  for (const outcome of ["close", "unconfirmed", "cancel"]) {
+    const provider = providerFor(() => {});
+    let checks = 0;
+    provider.ready = async () => {
+      checks++;
+      provider.requireLogin();
+    };
+    provider.login = async () => {
+      if (outcome === "close") throw Error("登录窗口已关闭");
+      if (outcome === "cancel") provider.cancelled = true;
+      return { connected: outcome !== "unconfirmed" };
+    };
+    await assert.rejects(provider.readyForSend(task), /登录|取消/);
+    assert.equal(checks, 1);
+  }
+});
+
 test("blocked page capture retries only the viewport and stays on the provider origin", async () => {
   const provider = providerFor(() => {});
   let url = provider.origin;
@@ -168,6 +237,30 @@ test("disconnected browser state is replaced and late close cannot erase the new
   assert.equal(provider.context, next.context);
   assert.equal(launches, 2);
   assert.ok(next.visible());
+});
+
+test("resume waits for idle shutdown before reusing the profile, without showing a window", async () => {
+  const old = fixture(),
+    next = fixture();
+  const launches = [];
+  const provider = providerFor(async (visible) => {
+    launches.push(visible);
+    return launches.length === 1 ? old.context : next.context;
+  });
+  const closing = Promise.withResolvers();
+  old.context.close = () => closing.promise;
+  delete next.context.setVisible;
+  await provider.open(false);
+  const shutdown = provider.close();
+  const resume = provider.open(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(launches, [false]);
+  closing.resolve();
+  await Promise.all([shutdown, resume]);
+  await provider.open(false);
+  assert.deepEqual(launches, [false, false]);
+  assert.equal(provider.context, next.context);
+  assert.deepEqual(next.actions, ["page"]);
 });
 
 test("failed native show is not cached or reported as an opened login window", async () => {

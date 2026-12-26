@@ -220,10 +220,7 @@ export class Qianwen extends WebProvider {
       return id;
     };
     try {
-      const readiness = await this.ready(
-        task.remoteConversationId,
-        progress.phase,
-      );
+      const readiness = await this.readyForSend(task, progress.phase);
       if (this.cancelled) {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
         return;
@@ -238,11 +235,13 @@ export class Qianwen extends WebProvider {
         mark: progress.mark,
       });
       progress.phase("input");
-      await prepareQianwenMessage(this.page, task.text, {
-        ...readiness,
-        remoteId: task.remoteConversationId,
-        cancelled: () => this.cancelled,
-      });
+      await this.writeInput(task, () =>
+        prepareQianwenMessage(this.page, task.text, {
+          ...readiness,
+          remoteId: task.remoteConversationId,
+          cancelled: () => this.cancelled,
+        }),
+      );
       const beforeIds = await qianwenRoundIds(this.page);
       cdp = await this.context.newCDPSession(this.page);
       capture = new QianwenCapture(

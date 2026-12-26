@@ -21,7 +21,10 @@ export function composerDOM(
       )
     )
       return "";
-    if (node.tagName === "BR") return "\n";
+    // Doubao's empty ProseMirror paragraph already contributes a newline.
+    // Its caret placeholder must not add a second one to the input check.
+    if (node.tagName === "BR")
+      return node.classList.contains("ProseMirror-trailingBreak") ? "" : "\n";
     const value = [...node.childNodes].map(read).join("");
     return value + (/^(P|DIV|LI)$/.test(node.tagName) ? "\n" : "");
   };

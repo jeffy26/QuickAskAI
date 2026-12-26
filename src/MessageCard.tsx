@@ -90,6 +90,7 @@ const MessageCard = memo(function MessageCard({
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
   const card = useRef<HTMLElement>(null);
+  const hasAnswer = /\S/.test(m.content);
   const keepThinkingHeight =
     m.role === "assistant" &&
     reasoningOpen &&
@@ -176,6 +177,7 @@ const MessageCard = memo(function MessageCard({
         ))}
         {(m.reasoning || m.reasoningTitle) && (
           <details
+            key={hasAnswer ? "answer" : "thinking"}
             className="reasoning"
             open={reasoningOpen}
             onToggle={(event) => {
@@ -185,7 +187,7 @@ const MessageCard = memo(function MessageCard({
           >
             <summary>
               {m.reasoningTitle ||
-                (busy(m.status) && !m.content ? t("正在思考…") : t("思考过程"))}
+                (busy(m.status) && !hasAnswer ? t("正在思考…") : t("思考过程"))}
             </summary>
             <Markdown
               components={markdownComponents}

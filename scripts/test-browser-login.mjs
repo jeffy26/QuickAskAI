@@ -1,5 +1,5 @@
 // Local-only regressions for browser relaunch, profile takeover and login pages.
-import { launchManagedBrowser, findBrowsers } from "../engine/browser.mjs";
+import { findBrowsers } from "../engine/browser.mjs";
 import { WebProvider } from "../engine/web-provider.mjs";
 import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join, resolve, dirname, basename } from "node:path";
@@ -24,8 +24,13 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 let context, reattached, provider;
 try {
-  const profile = join(dir, "persistent profile");
-  context = await launchManagedBrowser(profile, undefined, false);
+  provider = new WebProvider(dir, () => {}, {
+    name: "fixture",
+    origin,
+    profile: join(dir, "persistent profile"),
+    input: "textarea",
+  });
+  context = await provider.createContext(false);
   const page = context.pages()[0];
   await page.goto(origin);
   const beforePages = context
@@ -33,7 +38,7 @@ try {
     .map((p) => p.url())
     .filter((url) => !url.startsWith("edge://"))
     .sort();
-  reattached = await launchManagedBrowser(profile, undefined, false);
+  reattached = await provider.createContext(false);
   const pid = async (context) => {
     const s = await context.browser().newBrowserCDPSession();
     try {
@@ -56,12 +61,6 @@ try {
   );
   await reattached.browser().close();
   reattached = null;
-  provider = new WebProvider(dir, () => {}, {
-    name: "fixture",
-    origin,
-    profile,
-    input: "textarea",
-  });
   provider.context = context;
   const closed = await context.newPage();
   await closed.close();
@@ -72,6 +71,23 @@ try {
     page,
     "Recover a closed tab by choosing the provider page",
   );
+  // Explicit recovery must replace a windowless process and keep its profile
+  // and conversation URL. Returning to chat reuses the interactive page.
+  const target = origin + "/chat/example";
+  await page.goto(target);
+  await page.evaluate(() => localStorage.setItem("fixture", "saved"));
+  await provider.showPage();
+  assert.notEqual(provider.context, context);
+  assert.equal(provider.context.managedVisible, true);
+  await provider.page.waitForURL(target);
+  assert.equal(
+    await provider.page.evaluate(() => localStorage.getItem("fixture")),
+    "saved",
+  );
+  const interactive = provider.page;
+  await provider.open(false);
+  assert.equal(provider.page, interactive);
+  assert.equal(provider.context.managedVisible, false);
   await provider.close();
   context = null;
   if (process.platform === "win32") {

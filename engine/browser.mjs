@@ -21,7 +21,8 @@ Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' OR Name = 'chrome.exe
     $directory = if ($Matches[1]) { $Matches[1] } elseif ($Matches[2]) { $Matches[2] } else { $Matches[3] }
     if ([IO.Path]::GetFullPath($directory).TrimEnd('\') -ieq $target) {
       if ($line -match '--remote-debugging-port=(\d+)') {
-        [pscustomobject]@{pid=$_.ProcessId;port=[int]$Matches[1]}
+        $port = [int]$Matches[1]
+        [pscustomobject]@{pid=$_.ProcessId;port=$port;headless=($line -match '(?:^|\s)--headless(?:=\S+)?(?:\s|$)')}
       }
     }
   }
@@ -94,12 +95,42 @@ export async function launchManagedBrowser(
   initialUrl = "about:blank",
 ) {
   const { path: selected } = resolveBrowser(executablePath);
-  // Other platforms retain the existing headless implementation until native
-  // window hiding has been verified there.
   if (process.platform !== "win32")
     return launchBrowser(profile, selected, !visible);
   await mkdir(profile, { recursive: true });
   const existing = await findProfileBrowser(profile);
+  // A restarted worker may inherit a windowless browser. Only an explicit
+  // request for a window should replace it, after verifying its PID over CDP.
+  if (visible && existing?.headless) {
+    const background = await connectWindowsBrowser(
+      profile,
+      selected,
+      false,
+      "about:blank",
+      existing,
+    );
+    await background.close();
+    if (await findProfileBrowser(profile))
+      throw new Error("专属浏览器仍在退出，请稍后再打开登录窗口。");
+    return connectWindowsBrowser(profile, selected, true, initialUrl, null);
+  }
+  return connectWindowsBrowser(
+    profile,
+    selected,
+    visible,
+    initialUrl,
+    existing,
+  );
+}
+
+async function connectWindowsBrowser(
+  profile,
+  selected,
+  visible,
+  initialUrl,
+  existing,
+) {
+  const headless = existing ? existing.headless : !visible;
   const port =
     existing?.port ||
     (await new Promise((resolve, reject) => {
@@ -118,7 +149,9 @@ export async function launchManagedBrowser(
     "--no-first-run",
     "--no-default-browser-check",
   ];
-  if (!visible) args.push("--start-minimized");
+  // A minimized launch can still show a normal window before CDP attaches.
+  // Never create a desktop window on a background cold start.
+  if (headless) args.push("--headless=new", "--window-size=1280,900");
   args.push(initialUrl);
   const child = existing
     ? null
@@ -164,9 +197,11 @@ export async function launchManagedBrowser(
     const browserPid = info.processInfo.find((p) => p.type === "browser")?.id;
     if (!browserPid || (existing && existing.pid !== browserPid))
       throw new Error("无法核对专属浏览器进程。");
-    context.setVisible = (value) => browserVisibility(browserPid, value);
-    context.managedVisible = null;
-    await setBrowserVisibility(context, visible);
+    if (!headless) {
+      // Keep a signed-in interactive browser alive and reuse its exact tab.
+      context.setVisible = (value) => browserVisibility(browserPid, value);
+      await setBrowserVisibility(context, visible);
+    }
     let closing;
     context.close = () =>
       (closing ||= (async () => {

@@ -2,6 +2,36 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TaskRunner } from "./task-runner.mjs";
 const tick = () => new Promise((r) => setImmediate(r));
+test("eco releases after four idle hours and a live policy change resets the timer", async (t) => {
+  const fourHours = 14_400_000;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let closed = 0;
+  const provider = {
+    async ready() {},
+    async close() {
+      closed++;
+    },
+  };
+  const runner = new TaskRunner({ deepseek: provider }, () => {});
+  await runner.warm("deepseek");
+  t.mock.timers.tick(600_000);
+  assert.equal(closed, 0);
+  await runner.warm("deepseek");
+  t.mock.timers.tick(fourHours - 1);
+  assert.equal(closed, 0);
+  t.mock.timers.tick(1);
+  assert.equal(closed, 1);
+  await runner.warm("deepseek");
+  t.mock.timers.tick(fourHours - 1);
+  runner.updateSettings({ memoryMode: "ready" });
+  t.mock.timers.tick(fourHours + 1);
+  assert.equal(closed, 1);
+  runner.updateSettings({ memoryMode: "eco" });
+  t.mock.timers.tick(fourHours - 1);
+  assert.equal(closed, 1);
+  t.mock.timers.tick(1);
+  assert.equal(closed, 2);
+});
 test("an expired login check refreshes once without switching mode or sending", async () => {
   let finish;
   const calls = [];

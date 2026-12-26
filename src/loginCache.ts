@@ -1,6 +1,6 @@
 import type { Provider } from "./types";
 
-export const loginCacheMs = 4 * 60 * 60 * 1000;
+export const loginCacheMs = 8 * 60 * 60 * 1000;
 const key = (provider: Provider) => "quickask-login-checked-" + provider;
 
 // A timestamp is only a hint for the footer. The engine checks the real page

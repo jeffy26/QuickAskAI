@@ -54,6 +54,8 @@ export class WebProvider {
     this.settings = {};
     this.context = null;
     this.page = null;
+    this.visible = false;
+    this.closing = null;
     this.pageStates = new WeakMap();
     this.loginBusy = false;
     this.blocked = null;
@@ -159,6 +161,9 @@ export class WebProvider {
     initialUrl = "about:blank",
     { requireHidden = false } = {},
   ) {
+    // The idle timer can fire just before a resume. Don't reattach to a
+    // browser that is still flushing this profile and about to disconnect.
+    if (this.closing) await this.closing;
     // A completed handoff may still be cleaning up this provider's tab.
     // Do not let it navigate away from a subsequent send or manual login.
     if (this.handoffCleanup) {
@@ -227,10 +232,17 @@ export class WebProvider {
     }
   }
   async close() {
+    if (this.closing) return this.closing;
     const context = this.context;
+    if (!context) return;
     this.context = null;
     this.page = null;
-    await context?.close().catch(() => {});
+    this.closing = context.close().catch(() => {});
+    try {
+      await this.closing;
+    } finally {
+      this.closing = null;
+    }
   }
   async loggedIn() {
     return (
@@ -250,6 +262,25 @@ export class WebProvider {
     throw Object.assign(Error(`${this.name}尚未登录，请在右下角登录。`), {
       code: "LOGIN_REQUIRED",
     });
+  }
+  // A cached login can expire before the next send. Re-enter only the
+  // readiness check, never a file upload, editor interaction or submission.
+  async readyForSend(task, progress) {
+    try {
+      return await this.ready(task.remoteConversationId, progress);
+    } catch (error) {
+      if (
+        error.code !== "LOGIN_REQUIRED" ||
+        !task.loginIfNeeded ||
+        this.cancelled ||
+        this.blocked
+      )
+        throw error;
+      const result = await this.login(() => this.cancelled);
+      if (this.cancelled) throw Error("已取消，未发送消息。");
+      if (!result?.connected) throw error;
+      return this.ready(task.remoteConversationId, progress);
+    }
   }
   async confirmLogin() {
     // A previously loaded page may still have a working editor while offline.
@@ -277,6 +308,11 @@ export class WebProvider {
   async ensureEditor(cancelled) {
     await clearPromotions(this.page, cancelled);
     await checkEditor(this.page, this.input);
+  }
+  // Temporary handoff chats override this step to fit the current composer.
+  // The callback must only edit the draft, never submit it.
+  async writeInput(task, write) {
+    await write();
   }
   // Only attach a viewport snapshot to an unsent readiness failure. It is
   // transient UI state, never a chat attachment or a file on disk.
@@ -327,7 +363,7 @@ export class WebProvider {
     return { opened: true };
   }
   async showLogin() {}
-  async login() {
+  async login(cancelled = () => false) {
     if (this.loginBusy) throw new Error("登录窗口已经打开。");
     this.loginBusy = true;
     let loginPage,
@@ -339,6 +375,7 @@ export class WebProvider {
       // Open the provider URL immediately, even before CDP has attached. An
       // unsuccessful attachment must not strand the user on about:blank.
       await this.open(true, this.origin);
+      if (cancelled()) throw Error("已取消，未发送消息。");
       loginPage = this.page;
       loginPage.on("framenavigated", navigated);
       this.emit({
@@ -365,6 +402,7 @@ export class WebProvider {
       }
       const deadline = Date.now() + 300000;
       while (Date.now() < deadline) {
+        if (cancelled()) throw Error("已取消，未发送消息。");
         if (!this.page || this.page.isClosed())
           throw new Error("登录窗口已关闭。");
         const observedRevision = revision;
@@ -400,8 +438,22 @@ export class WebProvider {
         }
         await delay(1000);
       }
-      throw new Error("登录超时，请重新连接。");
+      throw Object.assign(Error("登录超时，请重新连接。"), {
+        code: "LOGIN_TIMEOUT",
+      });
     } catch (error) {
+      if (
+        !this.blocked &&
+        (cancelled() || loginPage?.isClosed() || error.code === "LOGIN_TIMEOUT")
+      ) {
+        this.emit({ kind: "connection", status: "needs_login" });
+        const message = cancelled()
+          ? "已取消，未发送消息。"
+          : loginPage?.isClosed()
+            ? "登录窗口已关闭。"
+            : error.message;
+        throw Object.assign(Error(message), { code: "LOGIN_REQUIRED" });
+      }
       const reason = error.message
         .replace(/\u001b\[[0-9;]*m/g, "")
         .split(/\r?\n|Call log:/)[0]

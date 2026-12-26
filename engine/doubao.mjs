@@ -362,10 +362,7 @@ export class Doubao extends WebProvider {
       return remoteId;
     };
     try {
-      const readiness = await this.ready(
-        task.remoteConversationId,
-        progress.phase,
-      );
+      const readiness = await this.readyForSend(task, progress.phase);
       if (this.cancelled) {
         notify({ kind: "interrupted", detail: "已取消，未发送消息。" });
         return;
@@ -378,10 +375,12 @@ export class Doubao extends WebProvider {
       await clearDoubaoAttachments(this.page, options.cancelled);
       progress.phase("input");
       // Finish all text replacement before uploading into the rich editor.
-      await this.prepare(task, {
-        ...readiness,
-        requireEnabled: !task.attachments?.length,
-      });
+      await this.writeInput(task, () =>
+        this.prepare(task, {
+          ...readiness,
+          requireEnabled: !task.attachments?.length,
+        }),
+      );
       if (task.attachments?.length) notify({ kind: "uploading" });
       await uploadDoubaoImages(this.page, task.attachments, options);
       const beforeKeys = await doubaoPageRound(this.page, { baseline: true });
