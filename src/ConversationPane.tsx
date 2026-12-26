@@ -13,7 +13,7 @@ import {
 } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { ArrowDown } from "lucide-react";
-import type { Message, Provider } from "./types";
+import { busy, type Message, type Provider } from "./types";
 import { useTranslation } from "./i18n";
 const MessageCard = lazy(() => import("./MessageCard"));
 type CardProps = ComponentProps<typeof MessageCard>;
@@ -21,17 +21,76 @@ type CardProps = ComponentProps<typeof MessageCard>;
 function ConversationMessage(props: CardProps) {
   const t = useTranslation();
   return (
-    <Suspense
-      fallback={<div className="message-note">{t("正在准备阅读视图…")}</div>}
-    >
-      <MessageCard {...props} />
-    </Suspense>
+    <div className="message-row">
+      <Suspense
+        fallback={<div className="message-note">{t("正在准备阅读视图…")}</div>}
+      >
+        <MessageCard {...props} />
+      </Suspense>
+    </div>
   );
 }
 
 function LatestReply({ context }: { context: CardProps | null }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const message = context?.message;
+  const phase =
+    message && busy(message.status)
+      ? /\S/.test(message.content)
+        ? "answer"
+        : "thinking"
+      : "idle";
+  const open = context?.reasoningOpen;
+  useLayoutEffect(() => {
+    const outer = slot.current;
+    const row = outer?.firstElementChild;
+    if (!outer || !(row instanceof HTMLElement)) return;
+    const previous = parseFloat(outer.style.minHeight);
+    if (phase === "idle") {
+      // Read before dropping the floor, or the layout read itself can clamp
+      // scrollTop before the release animation starts.
+      const height = row.getBoundingClientRect().height;
+      outer.style.removeProperty("min-height");
+      if (
+        previous > height + 1 &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        const animation = outer.animate(
+          [{ minHeight: previous + "px" }, { minHeight: height + "px" }],
+          { duration: 180, easing: "ease-out" },
+        );
+        return () => animation.cancel();
+      }
+      return;
+    }
+    outer.style.removeProperty("min-height");
+    // Closing a link, list or table can shorten the Markdown in a single
+    // frame. Measure the natural row separately so the scroll extent never
+    // contracts during a phase. Start fresh on collapse or manual toggles.
+    let width = 0;
+    let peak = 0;
+    const measure = () => {
+      const rect = row.getBoundingClientRect();
+      if (!rect.width) return;
+      if (rect.width !== width) {
+        width = rect.width;
+        peak = 0;
+      }
+      if (rect.height <= peak) return;
+      peak = rect.height;
+      outer.style.minHeight = peak + "px";
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [message?.id, phase, open]);
   return (
-    context && <ConversationMessage key={context.message.id} {...context} />
+    context && (
+      <div ref={slot} className="latest-reply" key={context.message.id}>
+        <ConversationMessage {...context} />
+      </div>
+    )
   );
 }
 

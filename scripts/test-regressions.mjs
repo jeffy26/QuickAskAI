@@ -873,9 +873,11 @@ try {
     }),
     "The first answer text must stay visible after thinking compacts",
   );
-  assert.equal(
-    await currentThought.evaluate((node) => node.closest(".message").style.minHeight),
-    "",
+  assert.ok(
+    await currentThought.evaluate((node) => {
+      const slot = node.closest(".latest-reply");
+      return slot.offsetHeight <= slot.firstElementChild.offsetHeight + 1;
+    }),
     "Auto-collapse must remove reserved thinking height",
   );
   await currentThought.locator("summary").click();
@@ -894,7 +896,7 @@ try {
     const source = [...document.querySelectorAll(".reasoning a")].find(
       (link) => link.textContent === "核对来源",
     );
-    const card = source?.closest(".message");
+    const card = source?.closest(".latest-reply");
     return card?.style.minHeight === "" && card.getAnimations().length === 0;
   });
   assert.equal(await currentThought.getAttribute("open"), "", "Completion keeps a manual reopen");

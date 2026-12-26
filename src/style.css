@@ -608,6 +608,10 @@ footer {
     scrollbar-color: var(--muted) transparent;
   }
 }
+/* Keep the card's vertical margins inside the row measured by Virtuoso. */
+.message-row {
+  display: flow-root;
+}
 .message {
   width: calc(100% - 18px);
   min-width: 0;

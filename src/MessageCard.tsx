@@ -1,11 +1,4 @@
-import {
-  memo,
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useContext,
-} from "react";
+import { memo, useState, useEffect, useRef, useContext } from "react";
 import { LanguageContext, localDetail, useTranslation } from "./i18n";
 import { Copy, Check, ExternalLink, X } from "lucide-react";
 import Markdown from "react-markdown";
@@ -127,51 +120,7 @@ const MessageCard = memo(function MessageCard({
   >("idle");
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
-  const card = useRef<HTMLElement>(null);
   const hasAnswer = /\S/.test(m.content);
-  const keepThinkingHeight =
-    m.role === "assistant" &&
-    reasoningOpen &&
-    busy(m.status) &&
-    Boolean(m.reasoning || m.reasoningTitle);
-  useLayoutEffect(() => {
-    const element = card.current;
-    if (!element) return;
-    if (!keepThinkingHeight) {
-      const reserved = element.style.minHeight;
-      if (!reserved) return;
-      const animation =
-        reasoningOpen &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? element.animate([{ minHeight: reserved }, { minHeight: "0px" }], {
-              duration: 180,
-              easing: "ease-out",
-            })
-          : undefined;
-      element.style.removeProperty("min-height");
-      return () => animation?.cancel();
-    }
-    let width = element.offsetWidth;
-    let reservedHeight = 0;
-    const reserve = () => {
-      const currentWidth = element.offsetWidth;
-      if (currentWidth !== width) {
-        width = currentWidth;
-        reservedHeight = 0;
-        element.style.removeProperty("min-height");
-      }
-      const height = Math.ceil(element.getBoundingClientRect().height);
-      if (height <= reservedHeight) return;
-      // A completed link or list marker can compact the live Markdown. Keep
-      // that space at the end of the card so scrolling doesn't clamp upward.
-      reservedHeight = height;
-      element.style.minHeight = `${height}px`;
-    };
-    reserve();
-    const observer = new ResizeObserver(reserve);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [keepThinkingHeight, m.id, reasoningOpen]);
   const time = messageTime(m.createdAt);
   const label = t(copyLabel(m));
   async function copy() {
@@ -187,7 +136,6 @@ const MessageCard = memo(function MessageCard({
   }
   return (
     <article
-      ref={card}
       className={`message ${m.role}`}
       data-message-id={m.id}
       tabIndex={0}

@@ -59,6 +59,8 @@ jobs:
       - run: rustup default stable
       - name: Test login cache, handoff prompts, stream handling and provider state
         run: npm test
+      - name: Check live reasoning and answer scroll stability at three display scales
+        run: node scripts/test-stream-layout.mjs
       - name: Verify background handoff and source tab restoration
         run: node scripts/test-handoff.mjs
       - name: Test macOS login redirects, overlays and reconnects
