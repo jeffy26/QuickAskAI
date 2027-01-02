@@ -70,6 +70,7 @@ function LatestReply({ context }: { context: CardProps | null }) {
     let width = 0;
     let peak = 0;
     const measure = () => {
+      if (row.querySelector(".reasoning[data-folding]")) return;
       const rect = row.getBoundingClientRect();
       if (!rect.width) return;
       if (rect.width !== width) {
@@ -297,6 +298,8 @@ export const ConversationPane = memo(function ConversationPane({
         if (messageId && messageId !== lastAssistantId) pauseFollow();
       }}
       onWheelCapture={(e) => {
+        if (e.target instanceof Element && e.target.closest(".thought-preview"))
+          return;
         if (e.deltaY < 0) pauseFollow();
         else if (e.deltaY > 0 && !pinned.current) {
           const el = scroller.current;

@@ -73,7 +73,9 @@ try {
           await frame();
         } while (
           (el.scrollHeight - el.clientHeight - el.scrollTop > 2 ||
-            tail.offsetHeight < 360) &&
+            (phase === "answer"
+              ? tail.offsetHeight < 360
+              : !tail.querySelector(".thought-preview"))) &&
           performance.now() - start < 3800
         );
         await wait(160);
@@ -81,11 +83,23 @@ try {
         let scenario = "plain";
         let running = true;
         function measure() {
+          const preview = tail.querySelector(".thought-preview");
+          const box = preview?.getBoundingClientRect();
           frames.push({
             top: el.scrollTop,
             extent: el.scrollHeight,
             y: tail.getBoundingClientRect().y,
-            height: tail.getBoundingClientRect().height,
+            height: (preview?.firstElementChild ?? tail).getBoundingClientRect()
+              .height,
+            clipped:
+              phase !== "thinking" ||
+              (!!box &&
+                box.height <=
+                  4 * parseFloat(getComputedStyle(preview).lineHeight) + 1 &&
+                Math.abs(
+                  preview.firstElementChild.getBoundingClientRect().bottom -
+                    box.bottom,
+                ) < 1.5),
             scenario,
             origin: tail.getBoundingClientRect().y + el.scrollTop,
           });
@@ -126,15 +140,13 @@ try {
         await wait(700);
         running = false;
         await frame();
-        const steps = frames
-          .slice(1)
-          .map((f, i) => ({
-            back: frames[i].top - f.top,
-            down: f.y - frames[i].y,
-            dH: f.height - frames[i].height,
-            origin: f.origin - frames[i].origin,
-            scenario: f.scenario,
-          }));
+        const steps = frames.slice(1).map((f, i) => ({
+          back: frames[i].top - f.top,
+          down: f.y - frames[i].y,
+          dH: f.height - frames[i].height,
+          origin: f.origin - frames[i].origin,
+          scenario: f.scenario,
+        }));
         logs.push({
           phase,
           drops: steps
@@ -144,6 +156,7 @@ try {
             .slice(0, 8),
           gap: el.scrollHeight - el.clientHeight - el.scrollTop,
           frames: frames.length,
+          clipped: frames.every((f) => f.clipped),
           shrink: Math.min(...steps.map((s) => s.dH)),
           maxRetreat: Math.max(...steps.map((s) => s.back)),
         });
@@ -176,6 +189,7 @@ try {
         log.frames > 10 && log.shrink < -10,
         "Exercise real Markdown contraction",
       );
+      assert.ok(log.clipped, "Live reasoning must follow the last four lines");
       assert.deepEqual(
         log.drops,
         [],

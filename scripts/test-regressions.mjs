@@ -856,12 +856,26 @@ try {
     completedThought,
   );
   assert.equal(await currentThought.getAttribute("open"), "", "Whitespace is not answer text");
+  await page.evaluate(() => {
+    window.foldFrames = [];
+    const sample = () => {
+      const thought = document.querySelector(".reasoning[data-folding] .thought-preview");
+      if (thought) window.foldFrames.push([thought.getBoundingClientRect().height,
+        thought.closest(".message").querySelector(".markdown").textContent]);
+      if (!window.foldFrames.length || thought) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   await page.evaluate(
     (text) => window.fixture.stream("开始展示正文。", 4, text),
     completedThought,
   );
   const thoughtReply = page.getByText("开始展示正文。", { exact: true });
   await thoughtReply.waitFor();
+  await page.locator(".reasoning[data-folding]").waitFor({ state: "detached" });
+  const folds = await page.evaluate(() => window.foldFrames);
+  assert.ok(folds.length >= 2 && folds[0][0] > folds.at(-1)[0] &&
+    folds.every(([, text]) => text.includes("开始展示正文")), "The answer appears during the fold");
   assert.equal(await currentThought.getAttribute("open"), null);
   // Shrinking the footer brings older virtual rows back into view. Allow
   // their measurements and the existing scroll-follow animation to settle.
@@ -1358,6 +1372,7 @@ try {
     });
   });
   await page.getByText("豆包回复正文", { exact: true }).waitFor();
+  await page.locator(".reasoning[data-folding]").waitFor({state:"detached"});
   assert.equal(await page.locator(".reasoning[open]").count(), 0,
     "A manual reopen while thinking still collapses at answer start");
   await page.locator(".reasoning summary").click();

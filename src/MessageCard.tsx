@@ -1,4 +1,11 @@
-import { memo, useState, useEffect, useRef, useContext } from "react";
+import {
+  memo,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useContext,
+} from "react";
 import { LanguageContext, localDetail, useTranslation } from "./i18n";
 import { Copy, Check, ExternalLink, X } from "lucide-react";
 import Markdown from "react-markdown";
@@ -14,6 +21,79 @@ import { copyLabel, copyMessage, messageTime } from "./messageClipboard";
 import { MarkdownLink } from "./MarkdownLink";
 import { deepSeekCitationBadges } from "./deepSeekCitationBadges";
 const markdownComponents = { a: MarkdownLink };
+function Reasoning({
+  title,
+  text,
+  live,
+  answered,
+  open,
+  toggle,
+}: {
+  title: string;
+  text: string;
+  live: boolean;
+  answered: boolean;
+  open: boolean;
+  toggle: () => void;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState(live && open);
+  const folding = preview && answered && !open;
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (
+      !folding ||
+      !el ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setPreview(live && open);
+      return;
+    }
+    const animation = el.animate(
+      [
+        { maxHeight: el.getBoundingClientRect().height + "px", opacity: 1 },
+        { maxHeight: "0px", opacity: 0 },
+      ],
+      { duration: 260, easing: "cubic-bezier(.32,0,.17,1)", fill: "both" },
+    );
+    animation.onfinish = () => setPreview(false);
+    return () => {
+      animation.onfinish = null;
+      animation.cancel();
+    };
+  }, [live, open, folding]);
+  return (
+    <details
+      className="reasoning"
+      open={open || folding}
+      data-folding={folding || undefined}
+    >
+      <summary
+        onClick={(event) => {
+          event.preventDefault();
+          toggle();
+        }}
+      >
+        {title}
+      </summary>
+      <div
+        ref={body}
+        className={live || folding ? "thought-preview" : undefined}
+      >
+        <div className="thought-text">
+          <Markdown
+            components={markdownComponents}
+            remarkPlugins={[remarkGfm, remarkMath]}
+            rehypePlugins={[rehypeKatex]}
+            skipHtml
+          >
+            {text}
+          </Markdown>
+        </div>
+      </div>
+    </details>
+  );
+}
 type Recovery = {
   image?: string;
   disabled: boolean;
@@ -162,28 +242,17 @@ const MessageCard = memo(function MessageCard({
           <AttachmentImage key={a.id} attachment={a} />
         ))}
         {(m.reasoning || m.reasoningTitle) && (
-          <details
-            key={hasAnswer ? "answer" : "thinking"}
-            className="reasoning"
+          <Reasoning
+            title={
+              m.reasoningTitle ||
+              (busy(m.status) && !hasAnswer ? t("正在思考…") : t("思考过程"))
+            }
+            live={busy(m.status) && !hasAnswer}
+            answered={hasAnswer}
+            text={m.reasoning || ""}
             open={reasoningOpen}
-            onToggle={(event) => {
-              if (event.currentTarget.open !== reasoningOpen)
-                onReasoningToggle(m.id, event.currentTarget.open);
-            }}
-          >
-            <summary>
-              {m.reasoningTitle ||
-                (busy(m.status) && !hasAnswer ? t("正在思考…") : t("思考过程"))}
-            </summary>
-            <Markdown
-              components={markdownComponents}
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={[rehypeKatex]}
-              skipHtml
-            >
-              {m.reasoning}
-            </Markdown>
-          </details>
+            toggle={() => onReasoningToggle(m.id, !reasoningOpen)}
+          />
         )}
         {m.handoff ? (
           <div
